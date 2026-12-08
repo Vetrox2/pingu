@@ -219,7 +219,7 @@ Kroki: walidacja → `radar_status` → wczytanie Aktywnego planu i jego Kalibra
 | `GET /app/heatmap?plan_id&from&to&cell=20` | siatka zliczeń (funkcja SQL rozwijająca `samples`) |
 | `POST /app/push-token` | rejestracja tokenu FCM |
 | `POST /app/alerts/:id/answer` | `{"answer":"me"}` wyłącza Tryb poza domem |
-| `GET /app/diagnostics` | ostatni Sygnał życia, rozmiar bazy, liczba wywołań |
+| `GET /app/diagnostics` | ostatni Sygnał życia, rozmiar bazy, liczba Nagrań i paczek |
 
 ### `cron-check` (nagłówek `x-cron-secret`, wywoływane przez pg_cron co 5 min)
 
@@ -339,7 +339,7 @@ Stan 2026-12-08: kod wszystkich etapów jest w repo i przechodzi testy (firmware
 | Osoba nieruchoma znika | luki w Nagraniach, przerywany Alert | interpolacja i „przytrzymanie” ostatniej pozycji w aplikacji; opisane jako ograniczenie |
 | Duchy (odbicia od ścian i metalu) | fałszywe Alerty | Maska z Kalibracji, próg ≥ 1 s, cooldown 5 min |
 | Pole widzenia ±60° nie obejmuje całego pokoju | martwe strefy | stożek pola widzenia na Planie, radar w rogu pod kątem 45° |
-| Limit 500 tys. wywołań Edge Functions | blokada w miesiącu | szacunek około 270 tys. przy 6 h ruchu dziennie; licznik na ekranie diagnostycznym |
+| Limit 500 tys. wywołań Edge Functions | blokada w miesiącu | szacunek około 270 tys. przy 6 h ruchu dziennie; sprawdzać w panelu Supabase (Usage) |
 | Rozmiar bazy przy retencji 60 dni | przekroczenie 500 MB | kompaktowy JSON, monitoring, w razie potrzeby krótsza retencja |
 | Darmowy projekt Supabase może zostać wstrzymany przy braku aktywności | demo nie działa | Sygnał życia co 5 min utrzymuje ruch (do sprawdzenia w regulaminie); otworzyć panel przed demo |
 | FCM z Deno (podpis JWT konta serwisowego) | brak powiadomień | podpis przez `jose`, token OAuth w pamięci; test w A7/B7 |
