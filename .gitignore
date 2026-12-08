@@ -1,0 +1,11 @@
+# sekrety
+firmware/pingu/secrets.h
+.env
+.env.*
+!.env.example
+
+# build
+firmware/test/build/
+node_modules/
+dist/
+.DS_Store

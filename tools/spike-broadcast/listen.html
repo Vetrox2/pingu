@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Pingu: test odbioru Realtime</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+  label { display: block; margin-top: .6rem; font-size: .9rem; }
+  input { width: 100%; padding: .4rem; font-family: monospace; }
+  button { margin-top: 1rem; padding: .5rem 1rem; }
+  #log { margin-top: 1rem; background: #111; color: #9f9; padding: .8rem; min-height: 8rem; font-family: monospace; font-size: .85rem; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Test odbioru Realtime</h1>
+<p>Otwórz ten plik w przeglądarce, wpisz dane projektu i kliknij „Słuchaj”. Potem wyślij wiadomość skryptem <code>send.ps1</code>.</p>
+<label>URL projektu <input id="url" placeholder="https://xxxx.supabase.co"></label>
+<label>Klucz publishable <input id="key" placeholder="sb_publishable_..."></label>
+<label>Temat kanału <input id="topic" value="live-test"></label>
+<button id="go">Słuchaj</button>
+<div id="log"></div>
+<script type="module">
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+  const log = (m) => { document.getElementById('log').textContent += `${new Date().toISOString()}  ${m}\n`; };
+  document.getElementById('go').onclick = () => {
+    const url = document.getElementById('url').value.trim();
+    const key = document.getElementById('key').value.trim();
+    const topic = document.getElementById('topic').value.trim();
+    const sb = createClient(url, key);
+    sb.channel(topic)
+      .on('broadcast', { event: 'frame' }, ({ payload }) => {
+        const lag = payload && payload.t ? ` (opóźnienie ${Date.now() - payload.t} ms)` : '';
+        log(`frame: ${JSON.stringify(payload)}${lag}`);
+      })
+      .subscribe((status, err) => log(`status: ${status}${err ? ' ' + err.message : ''}`));
+  };
+</script>
+</body>
+</html>
