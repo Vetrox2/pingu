@@ -1,0 +1,67 @@
+:root {
+  --ion-color-primary: #0f766e;
+  --ion-color-primary-rgb: 15, 118, 110;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-shade: #0d6861;
+  --ion-color-primary-tint: #27847d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ion-color-primary: #2dd4bf;
+    --ion-color-primary-rgb: 45, 212, 191;
+    --ion-color-primary-contrast: #042f2e;
+    --ion-color-primary-shade: #28baa8;
+    --ion-color-primary-tint: #42d8c5;
+  }
+}
+
+.canvas-card {
+  margin: 8px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ion-color-step-50, #f4f5f8);
+}
+
+.page-column {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.grow {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.muted {
+  color: var(--ion-color-medium);
+  font-size: 0.85rem;
+}
+
+.toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 8px;
+  align-items: center;
+}
+
+.num-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+
+.num-grid ion-input {
+  --padding-start: 6px;
+  font-size: 0.9rem;
+}
+
+.pingu-hero {
+  font-size: 64px;
+  line-height: 1;
+  text-align: center;
+  margin-top: 12vh;
+}

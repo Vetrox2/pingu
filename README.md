@@ -70,14 +70,19 @@ flowchart LR
 firmware/   szkic Arduino dla ESP32-C6
 app/        aplikacja React + Ionic + Capacitor
 supabase/   migracje SQL i Edge Functions
-docs/       słownik (CONTEXT.md), decyzje (adr/), plan
+tools/      test kanału Realtime, generator sekretów
+docs/       instrukcja, plan, decyzje (adr/)
 ```
 
 ## Status
 
-🚧 Projekt na zajęcia z IoT (studia magisterskie). Etap: planowanie, sprzęt kupiony.
+🚧 Projekt na zajęcia z IoT (studia magisterskie). Kod gotowy do pierwszego uruchomienia na sprzęcie.
+
+**Jak uruchomić:** [docs/uruchomienie.md](docs/uruchomienie.md)
 
 ## Dokumentacja
 
+- [Instrukcja uruchomienia](docs/uruchomienie.md)
+- [Plan implementacji](docs/plan.md)
 - [Słownik pojęć](CONTEXT.md)
 - [Decyzje architektoniczne](docs/adr/)

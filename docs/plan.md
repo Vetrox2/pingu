@@ -1,6 +1,6 @@
 # Pingu: plan implementacji
 
-Stan na 2026-12-08. Pojęcia pisane wielką literą (Plan, Obrys, Cel, Kalibracja...) są zdefiniowane w [CONTEXT.md](../CONTEXT.md). Decyzje architektoniczne: [docs/adr](adr/).
+Stan na 2026-12-08. Instrukcja uruchomienia: [uruchomienie.md](uruchomienie.md). Pojęcia pisane wielką literą (Plan, Obrys, Cel, Kalibracja...) są zdefiniowane w [CONTEXT.md](../CONTEXT.md). Decyzje architektoniczne: [docs/adr](adr/).
 
 ## 1. Architektura
 
@@ -51,7 +51,7 @@ sequenceDiagram
     E->>F: POST /device/batch (najbliższa paczka, ≤ 2,5 s)
     F-->>E: {live: {topic, until}}
     loop co ~220 ms, dopóki now < until i są Cele
-        E->>R: POST /realtime/v1/api/broadcast/{topic}/events/frame
+        E->>R: POST /realtime/v1/api/broadcast (topic, frame)
         R-->>A: frame
     end
     loop co 30 s
@@ -194,8 +194,8 @@ Wszystkie odpowiedzi w JSON. Błędy: `401` przy złym kodzie, `400` przy złym 
 ```
 Kroki: walidacja → `radar_status` → wczytanie Aktywnego planu i jego Kalibracji → przeliczenie każdej próbki na Plan i odrzucenie Celów poza Maską → zapis do `motion_batches` i aktualizacja `recordings` → warunek Alertu obecności (patrz niżej) → odpowiedź.
 ```json
-{ "server_time": "2026-12-08T14:02:14.010Z",
-  "live": { "topic": "live-8f3a…", "until": "2026-12-08T14:03:02Z" } }
+{ "server_time_ms": 1796738534010,
+  "live": { "topic": "live-8f3a…", "until_ms": 1796738582000 } }
 ```
 `live` ma wartość `null`, gdy nie ma ważnej Sesji podglądu.
 
@@ -227,9 +227,10 @@ Gdy `radar_status.last_seen_at` jest starszy niż 10 min (2 brakujące Sygnały 
 
 ### Realtime: ramka na żywo
 
-`POST https://<ref>.supabase.co/realtime/v1/api/broadcast/{topic}/events/frame`, nagłówek `apikey: <publishable>`.
+`POST https://<ref>.supabase.co/realtime/v1/api/broadcast`, nagłówek `apikey: <publishable>`.
 ```json
-{ "t": 1765202534120, "c": [[-312, 1840, 12], [1210, 2950, 0]] }
+{ "messages": [{ "topic": "live-8f3a…", "event": "frame",
+  "payload": { "t": 1796738534120, "c": [[-312, 1840, 12], [1210, 2950, 0]] } }] }
 ```
 `t` to czas ESP w ms (NTP), `c` to Cele w mm i cm/s. Aplikacja liczy z `t` opóźnienie do ekranu diagnostycznego.
 
