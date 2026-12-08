@@ -1,0 +1,12 @@
+project_id = "pingu"
+
+# Funkcje same sprawdzają Kod dostępu / Kod radaru / sekret crona (ADR 0002),
+# więc bramka Supabase nie wymaga tokenu JWT.
+[functions.device]
+verify_jwt = false
+
+[functions.app]
+verify_jwt = false
+
+[functions.cron-check]
+verify_jwt = false
