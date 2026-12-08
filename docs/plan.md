@@ -65,7 +65,7 @@ sequenceDiagram
 Jednostki: surowe pozycje radaru w **mm** (tak, jak podaje LD2450), pozycje na Planie w **cm**, czas w UTC.
 
 ```sql
--- supabase/migrations/0001_init.sql
+-- skrót; pełna wersja: supabase/migrations/20261208000000_init.sql (m.in. kolumna calibrations.mirrored)
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
@@ -177,7 +177,7 @@ $$);
 
 ## 3. API (Edge Functions)
 
-Wszystkie odpowiedzi w JSON. Błędy: `401` przy złym kodzie, `400` przy złym payloadzie (walidacja `zod`). Kody porównywane w czasie stałym. Sekrety Supabase: `ACCESS_CODE`, `RADAR_CODE`, `CRON_SECRET`, `FCM_SERVICE_ACCOUNT` (JSON). `verify_jwt = false` dla wszystkich trzech funkcji, bo autoryzują same.
+Wszystkie odpowiedzi w JSON. Błędy: `401` przy złym kodzie, `400` przy złym payloadzie (ręczna walidacja w `_shared/ingest.ts`). Kody porównywane w czasie stałym. Sekrety Supabase: `ACCESS_CODE`, `RADAR_CODE`, `CRON_SECRET`, `FCM_SERVICE_ACCOUNT` (JSON). `verify_jwt = false` dla wszystkich trzech funkcji, bo autoryzują same.
 
 ### `device` (nagłówek `x-radar-code`)
 
@@ -236,39 +236,37 @@ Gdy `radar_status.last_seen_at` jest starszy niż 10 min (2 brakujące Sygnały 
 
 ## 4. Firmware (`firmware/pingu/`)
 
-Arduino IDE 2, pakiet esp32 3.x, płytka „ESP32C6 Dev Module”, „USB CDC On Boot: Enabled”. Biblioteki: ArduinoJson 7.
+Arduino IDE 2, pakiet esp32 3.x, płytka „ESP32C6 Dev Module”, „USB CDC On Boot: Enabled”. Bez dodatkowych bibliotek.
 
-| Plik | Odpowiedzialność |
-|---|---|
-| `pingu.ino` | `setup()`/`loop()`, nieblokująca pętla stanów |
-| `secrets.h` (w `.gitignore`, wzór `secrets.example.h`) | lista sieci Wi-Fi, `RADAR_CODE`, URL projektu, klucz publishable |
-| `ld2450.h/.cpp` | własny parser: szukanie nagłówka `AA FF 03 00`, 3 × 8 bajtów Celów, stopka `55 CC`, dekodowanie znaku (bit 15), odrzucenie pustych slotów |
-| `tracker.h/.cpp` | wygładzanie (średnia z 3 ramek na slot), stan „wykrywa / nie wykrywa”, próbki co 500 ms |
-| `uplink.h/.cpp` | HTTPS do Edge Function: paczki co 2,5 s, Sygnał życia co 5 min, bufor w RAM do 5 min przy braku sieci, odczyt `live` z odpowiedzi |
-| `live.h/.cpp` | broadcast ramek co ~220 ms przez utrzymane połączenie HTTPS, tylko gdy `now < live.until` |
-| `net.h/.cpp` | `WiFiMulti` z listą sieci, NTP (`configTime`), ponowne łączenie |
+| Plik | Odpowiedzialność | Testy na hoście |
+|---|---|---|
+| `pingu.ino` | pętla: UART → parser → wygładzanie → próbki co 500 ms → jedna operacja sieciowa na obrót (paczka > ramka na żywo > Sygnał życia); komendy Serial `n t s f r i q` | — |
+| `config.h` / `secrets.h` | piny, interwały / Wi-Fi, Supabase, Kod radaru (`secrets.h` w `.gitignore`) | — |
+| `ld2450.h/.cpp` | parser ramek: nagłówek `AA FF 03 00`, 3 × 8 bajtów, stopka `55 CC`, znak w bicie 15, resynchronizacja | ✅ |
+| `smoother.h/.cpp` | średnia z 3 ramek na slot, reset przy skoku > 50 cm | ✅ |
+| `batcher.h/.cpp` | start po 3 próbkach z Celem, paczki po 5 próbek, koniec po 10 s ciszy, kolejka ~5 min | ✅ |
+| `protocol.h/.cpp` | JSON paczki i ramki na żywo, odczyt `live` z odpowiedzi | ✅ |
+| `net.h/.cpp` | `WiFiMulti`, NTP, czas UTC w ms | — |
+| `uplink.h/.cpp` | dwa połączenia HTTPS keep-alive: Edge Function `device` i Realtime broadcast | — |
 
 Połączenie: 5V radaru → 5V/VBUS płytki, GND → GND, TX radaru → RX `Serial1`, RX radaru → TX `Serial1` (piny ustawione w `Serial1.begin(256000, SERIAL_8N1, RX, TX)`). TLS: na start `setInsecure()`, docelowo certyfikat główny Supabase w `setCACert()`.
 
 ## 5. Aplikacja (`app/`)
 
-React + Vite + TypeScript, Ionic React (`@ionic/react-router`), Capacitor (Android). Biblioteki: `react-konva` (edytor Planu i widoki), `@tanstack/react-query` (API), `zustand` (stan lokalny), `@supabase/supabase-js` (tylko Realtime), `@capacitor/preferences` (kod i Plany offline), `@capacitor/push-notifications`, `vitest` (testy geometrii).
+React 18 + Vite + TypeScript, Ionic React 8 (`@ionic/react-router`), Capacitor 7 (Android). Biblioteki: `react-konva` (Plan), `@tanstack/react-query` (API i cache), `@supabase/supabase-js` (tylko Realtime), `@capacitor/preferences` (kod i Plany offline), `@capacitor/push-notifications`, `vitest`.
 
 ```
 app/src/
-  api/            klient REST z nagłówkiem x-access-code
-  lib/geometry/   transformacja radar→Plan, dopasowanie Kalibracji (Kabsch 2D z wagą punktu Radaru), Maska (punkt w sumie prostokątów)
-  lib/live/       subskrypcja Sesji podglądu, keepalive, wygładzanie i ślad 5 s
-  features/
-    access/       ekran Kodu dostępu
-    live/         zakładka Na żywo
-    history/      oś czasu Nagrań, odtwarzacz, mapa cieplna
-    plans/        lista, edytor (pasek kształtów, Transformer, panel wymiarów), kreator Kalibracji
-    settings/     kod, powiadomienia, diagnostyka
-    alerts/       dialog „To ja / To nie ja” po stuknięciu w powiadomienie
+  lib/api.ts         klient REST z nagłówkiem x-access-code
+  lib/live.ts        Sesja podglądu (start, keepalive, kanał Realtime), ślady 5 s
+  lib/playback.ts    pozycje w Nagraniu z interpolacją (testy vitest)
+  lib/push.ts        FCM: zgoda, kanał Androida, stuknięcie w Alert
+  components/PlanCanvas.tsx   rysunek Planu: Obrys, Meble, Radar z polem widzenia, kropki, mapa cieplna, edycja
+  pages/             Access, Live, Plans, PlanEditor, Calibration, History, Settings
 ```
+Geometria (transformacja, Maska, dopasowanie Kalibracji) jest jedna: `supabase/functions/_shared/geometry.ts`, importowana przez aplikację aliasem `@shared` (testy Deno).
 
-Kalibracja liczona w aplikacji: punkty (radar→Plan) + położenie Radaru jako punkt o większej wadze → optymalny obrót i przesunięcie (SVD 2×2 albo wzór zamknięty z `atan2`), skala stała (mm→cm). Wynik: `theta`, `tx`, `ty`, błąd RMS i reszty dla każdego punktu. Ocena: < 15 cm dobra, 15-30 cm średnia, > 30 cm zła.
+Kalibracja liczona w aplikacji: punkty (radar→Plan) + położenie Radaru jako punkt o wadze 2 → optymalny obrót i przesunięcie (wzór zamknięty z `atan2`), skala stała (mm→cm), osobno dla zwykłej i odbitej osi X radaru (wybierany wariant o mniejszym błędzie). Wynik: `theta`, `tx`, `ty`, błąd RMS i reszty dla każdego punktu. Ocena: < 15 cm dobra, 15-30 cm średnia, > 30 cm zła.
 
 ### Brief do Claude Design (przed implementacją frontu)
 
@@ -293,14 +291,15 @@ pingu/
   firmware/pingu/            szkic Arduino
   supabase/
     config.toml
-    migrations/0001_init.sql
+    migrations/20261208000000_init.sql
+    sql/cron-check.sql       harmonogram „Radar padł” (uruchamiany ręcznie)
     functions/
       _shared/               auth (kody), cors, fcm, geometry (ta sama transformacja co w app)
       device/
       app/
       cron-check/
   app/                       Vite + Ionic + Capacitor (android/ po `npx cap add android`)
-  tools/                     skrypty pomocnicze (np. podgląd Serial, eksport do sprawozdania)
+  tools/                     test kanału Realtime, generator sekretów
   .github/workflows/pages.yml  build app → kopia index.html jako 404.html → GitHub Pages
 ```
 
@@ -308,52 +307,28 @@ Zmienne buildu aplikacji (publiczne, w GitHub Actions jako `vars`): `VITE_SUPABA
 
 ## 7. Zadania w kolejności
 
-**Etap 0: start**
-- [ ] Projekt Supabase (region UE), Supabase CLI, sekrety `ACCESS_CODE` / `RADAR_CODE` / `CRON_SECRET` (długie, losowe).
-- [ ] Szkielet repo (foldery, `.gitignore`, `secrets.example.h`).
+Stan 2026-12-08: kod wszystkich etapów jest w repo i przechodzi testy (firmware 28, Deno 17, vitest 7, build aplikacji). Nic nie było jeszcze uruchomione na sprzęcie ani na prawdziwym projekcie Supabase. Kolejność uruchamiania: [uruchomienie.md](uruchomienie.md).
 
-**Etap 1: prototyp sprzętu**
-- [ ] Arduino IDE: ESP32-C6 „blink” + Serial przez USB CDC.
-- [ ] Podłączenie radaru, zrzut surowych bajtów, pomiar rzeczywistego odstępu ramek.
-- [ ] Parser LD2450 + wydruk Celów (mm, cm/s), test chodzenia przed radarem.
-- [ ] Wygładzanie i próbki co 500 ms.
+**Etap 0-1: start i prototyp sprzętu**
+- [x] Szkielet repo, parser LD2450, wygładzanie, szkic z trybami diagnostycznymi.
+- [ ] Projekt Supabase, sekrety, podłączenie radaru, pomiar odstępu ramek (A1-A2, B1-B4).
 
 **Etap 2: przesył**
-- [ ] **Spike**: ręczny `curl` z kluczem publishable na REST broadcast do kanału publicznego + odbiór w przeglądarce (supabase-js). Potwierdza najważniejsze założenie.
-- [ ] Migracja `0001_init.sql`.
-- [ ] Edge Function `device`: batch + heartbeat, bez Kalibracji (zapis surowych pozycji).
-- [ ] ESP: WiFiMulti, NTP, paczki co 2,5 s, Sygnał życia, bufor offline.
-- [ ] ESP: broadcast na żywo, pomiar osiąganej częstotliwości (cel 4-5 Hz).
+- [ ] **Spike** REST broadcast z kluczem publishable (A3). Potwierdza najważniejsze założenie.
+- [x] Migracja, Edge Function `device`, firmware: Wi-Fi, NTP, paczki, Sygnał życia, bufor offline, broadcast.
+- [ ] Pomiar osiąganej częstotliwości ramek na żywo (cel 4-5 Hz).
 
-**Etap 3: aplikacja**
-- [ ] Projekty w Claude Design według briefu (sekcja 5).
-- [ ] Szkielet Vite + Ionic + Capacitor, routing, motyw, GitHub Actions → Pages, build APK.
-- [ ] Edge Function `app` (session, live, plans, settings) + ekran Kodu dostępu.
-- [ ] Zakładka Na żywo z surowymi danymi (tryb samego radaru).
-- [ ] Edytor Planu (react-konva) + lista Planów + Aktywny plan + zapis offline.
-
-**Etap 4: Kalibracja**
-- [ ] `lib/geometry` z testami Vitest (znane obroty i przesunięcia, szum).
-- [ ] Kreator Kalibracji + zapis + widok Na żywo w układzie Planu z Maską.
-- [ ] Ta sama transformacja i Maska w `_shared/geometry` dla Edge Function.
-
-**Etap 5: Historia**
-- [ ] Nagrania w `device`, endpointy `recordings` + `heatmap`.
-- [ ] Oś czasu, odtwarzacz z interpolacją, mapa cieplna.
-- [ ] Retencja `pg_cron`.
-
-**Etap 6: powiadomienia**
-- [ ] Projekt Firebase, `google-services.json`, `@capacitor/push-notifications`, rejestracja tokenu.
-- [ ] `_shared/fcm` (OAuth z konta serwisowego, FCM HTTP v1).
-- [ ] Tryb poza domem, Alert obecności, dialog „To ja”.
-- [ ] `cron-check` + pg_cron + pg_net, powiadomienie „Radar padł”.
+**Etap 3-6: aplikacja, Kalibracja, Historia, powiadomienia**
+- [x] Edge Functions `app` i `cron-check`, geometria z testami, aplikacja ze wszystkimi ekranami, push FCM, GitHub Pages.
+- [ ] Projekty w Claude Design i dopracowanie wyglądu (obecnie domyślny styl Ionic).
+- [ ] Firebase, APK, test Alertu i „Radar padł” na telefonie (A7, A10, B7-B8).
 
 **Etap 7: obudowa i testy**
 - [ ] Obudowa (plastik, cienka ścianka przed radarem), test przed zamknięciem i po.
-- [ ] Ekran diagnostyczny.
 - [ ] Testy i metryki do sprawozdania (do ustalenia później).
+- [ ] Przypięcie certyfikatu TLS w firmware zamiast `setInsecure()`.
 
-**Opcjonalnie**: natywny przycisk „To ja” w powiadomieniu (Kotlin), WiFiManager, strefy, drugi radar.
+**Opcjonalnie**: natywny przycisk „To ja” w powiadomieniu (Kotlin), WiFiManager, strefy, drugi radar, zoom/przesuwanie planu palcami.
 
 ## 8. Ryzyka
 
@@ -367,7 +342,7 @@ Zmienne buildu aplikacji (publiczne, w GitHub Actions jako `vars`): `VITE_SUPABA
 | Limit 500 tys. wywołań Edge Functions | blokada w miesiącu | szacunek około 270 tys. przy 6 h ruchu dziennie; licznik na ekranie diagnostycznym |
 | Rozmiar bazy przy retencji 60 dni | przekroczenie 500 MB | kompaktowy JSON, monitoring, w razie potrzeby krótsza retencja |
 | Darmowy projekt Supabase może zostać wstrzymany przy braku aktywności | demo nie działa | Sygnał życia co 5 min utrzymuje ruch (do sprawdzenia w regulaminie); otworzyć panel przed demo |
-| FCM z Deno (podpis JWT konta serwisowego) | brak powiadomień | gotowa biblioteka (`npm:google-auth-library` lub `jose`); test w Etapie 6 |
+| FCM z Deno (podpis JWT konta serwisowego) | brak powiadomień | podpis przez `jose`, token OAuth w pamięci; test w A7/B7 |
 | Wi-Fi w sali | brak danych na demo | hotspot telefonu na liście sieci |
 | Odgadnięcie Kodu dostępu | wyciek pozycji | długi losowy kod (≥ 24 znaki), porównanie w czasie stałym |
 | Słaby zasilacz | restarty ESP | ładowarka ≥ 1 A, Sygnał życia z `uptime` pokaże restarty |
