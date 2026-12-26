@@ -8,7 +8,7 @@ import { APP_VERSION } from "./config";
 import { isNewer, pickWebBundle } from "./version";
 
 const RELEASES_URL = "https://api.github.com/repos/Vetrox2/pingu/releases?per_page=10";
-const CHECK_EVERY_MS = 30 * 60_000;
+const CHECK_EVERY_MS = 2 * 60_000; // przy starcie zawsze, po powrocie do aplikacji najwyżej co 2 min
 
 export interface PendingUpdate {
   id: string;
