@@ -4,7 +4,14 @@
 // Odpowiedź zawsze zawiera aktualną Sesję podglądu, żeby ESP wiedział, czy nadawać na żywo.
 import { corsHeaders, errorResponse, hasSecret, json, routeParts } from "../_shared/http.ts";
 import { currentLiveSession, db, must, rows } from "../_shared/db.ts";
-import { hasPresence, parseBatch, type PlanContext, processSamples, shouldExtendRecording } from "../_shared/ingest.ts";
+import {
+  hasPresence,
+  parseBatch,
+  type PlanContext,
+  presencePosition,
+  processSamples,
+  shouldExtendRecording,
+} from "../_shared/ingest.ts";
 import type { Layout } from "../_shared/geometry.ts";
 import { sendPush } from "../_shared/fcm.ts";
 
@@ -57,6 +64,7 @@ async function handleBatch(req: Request): Promise<Response> {
   const planCtx = await loadActivePlan(settings.active_plan_id);
   const { samples, targetCount, maxTargets } = processSamples(batch, planCtx);
 
+  let recordingId: number | null = null;
   if (targetCount > 0) {
     const lastT = samples[samples.length - 1][0];
     const endIso = new Date(batch.startMs + lastT).toISOString();
@@ -65,7 +73,6 @@ async function handleBatch(req: Request): Promise<Response> {
         .order("ended_at", { ascending: false }).limit(1),
     )[0] as { id: number; plan_id: string | null; ended_at: string; max_targets: number } | undefined;
 
-    let recordingId: number;
     if (last && shouldExtendRecording(last, settings.active_plan_id, batch.startMs)) {
       recordingId = last.id;
       must(await db().from("recordings").update({
@@ -93,7 +100,16 @@ async function handleBatch(req: Request): Promise<Response> {
   const cooledDown = !settings.last_presence_alert_at ||
     Date.now() - Date.parse(settings.last_presence_alert_at) >= PRESENCE_COOLDOWN_MS;
   if (settings.away_mode && cooledDown && hasPresence(samples)) {
-    const alert = must(await db().from("alerts").insert({ kind: "presence" }).select("id").single()) as { id: number };
+    const pos = presencePosition(samples);
+    const alert = must(
+      await db().from("alerts").insert({
+        kind: "presence",
+        plan_id: settings.active_plan_id,
+        plan_x_cm: pos?.x ?? null,
+        plan_y_cm: pos?.y ?? null,
+        recording_id: recordingId,
+      }).select("id").single(),
+    ) as { id: number };
     must(await db().from("settings").update({ last_presence_alert_at: new Date().toISOString() }).eq("id", 1));
     await sendPush(
       "Ktoś jest w pokoju",

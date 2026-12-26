@@ -100,3 +100,12 @@ export function shouldExtendRecording(
   if (last.plan_id !== planId) return false;
   return batchStartMs - Date.parse(last.ended_at) <= RECORDING_GAP_MS;
 }
+
+/** Gdzie na Planie ostatnio był Cel (do pokazania miejsca w Alercie obecności). */
+export function presencePosition(samples: StoredSample[]): { x: number; y: number } | null {
+  for (let i = samples.length - 1; i >= 0; i--) {
+    const t = samples[i][1].find((tg) => tg[3] !== null && tg[4] !== null);
+    if (t) return { x: t[3] as number, y: t[4] as number };
+  }
+  return null;
+}

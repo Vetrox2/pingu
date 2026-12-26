@@ -45,10 +45,17 @@ async function session() {
   };
   const online = !!radar.last_seen_at && Date.now() - Date.parse(radar.last_seen_at) < RADAR_ONLINE_MS;
   const pendingAlert = rows(
-    await db().from("alerts").select("id, kind, created_at").is("answered_at", null).eq("kind", "presence")
+    await db().from("alerts").select("id, kind, created_at, plan_id, plan_x_cm, plan_y_cm, recording_id")
+      .is("answered_at", null).eq("kind", "presence")
       .order("created_at", { ascending: false }).limit(1),
-  )[0] ?? null;
-  return { ok: true, ...settings, radar: { ...radar, online }, pending_alert: pendingAlert };
+  )[0] as Record<string, unknown> | undefined;
+  if (pendingAlert?.recording_id) {
+    const rec = must(
+      await db().from("recordings").select("started_at").eq("id", pendingAlert.recording_id as number).maybeSingle(),
+    ) as { started_at: string } | null;
+    pendingAlert.recording_started_at = rec?.started_at ?? null;
+  }
+  return { ok: true, ...settings, radar: { ...radar, online }, pending_alert: pendingAlert ?? null };
 }
 
 async function liveStart() {
@@ -151,7 +158,8 @@ async function heatmap(url: URL) {
   if (!planId || !UUID.test(planId)) throw new HttpError(400, "plan_id");
   if (!Number.isInteger(cell) || cell < 5 || cell > 100) throw new HttpError(400, "cell");
   const cells = must(await db().rpc("heatmap", { p_plan: planId, p_from: from, p_to: to, p_cell: cell }));
-  return { cell, cells };
+  const hours = must(await db().rpc("heatmap_hours", { p_plan: planId, p_from: from, p_to: to }));
+  return { cell, cells, hours };
 }
 
 async function answerAlert(id: number, b: Record<string, unknown>) {
@@ -171,7 +179,27 @@ async function route(req: Request): Promise<unknown> {
   if (m === "POST" && a === "live" && b === "keepalive") return liveKeepalive(await body(req));
 
   if (a === "plans" && !b) {
-    if (m === "GET") return must(await db().from("plans").select("id, name, layout, updated_at").order("created_at"));
+    if (m === "GET") {
+      const plans = rows(await db().from("plans").select("id, name, layout, updated_at").order("created_at")) as {
+        id: string;
+      }[];
+      const cals = rows(await db().from("calibrations").select("plan_id, rms_error_cm, points, created_at")) as {
+        plan_id: string;
+        rms_error_cm: number;
+        points: unknown[];
+        created_at: string;
+      }[];
+      const byPlan = new Map(cals.map((c) => [c.plan_id, c]));
+      return plans.map((p) => {
+        const c = byPlan.get(p.id);
+        return {
+          ...p,
+          calibration_summary: c
+            ? { rms_error_cm: c.rms_error_cm, points: c.points.length, created_at: c.created_at }
+            : null,
+        };
+      });
+    }
     if (m === "POST") {
       const p = await body(req);
       if (typeof p.name !== "string" || !p.name.trim()) throw new HttpError(400, "name");
@@ -218,7 +246,12 @@ async function route(req: Request): Promise<unknown> {
     return { ok: true };
   }
   if (m === "GET" && a === "alerts") {
-    return must(await db().from("alerts").select("*").order("created_at", { ascending: false }).limit(50));
+    let q = db().from("alerts").select("*").order("created_at", { ascending: false }).limit(100);
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    if (from && Number.isFinite(Date.parse(from))) q = q.gte("created_at", from);
+    if (to && Number.isFinite(Date.parse(to))) q = q.lt("created_at", to);
+    return must(await q);
   }
   if (m === "POST" && a === "alerts" && c === "answer") return answerAlert(Number(b), await body(req));
 

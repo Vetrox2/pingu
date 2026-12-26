@@ -69,3 +69,14 @@ Deno.test("shouldExtendRecording joins batches closer than 30 s on the same plan
   ok(!shouldExtendRecording(last, "b", Date.parse("2026-12-08T14:00:05.000Z")));
   ok(!shouldExtendRecording(null, "a", Date.parse("2026-12-08T14:00:05.000Z")));
 });
+
+Deno.test("presencePosition returns the newest target that has plan coordinates", async () => {
+  const { presencePosition } = await import("./ingest.ts");
+  const samples = [
+    [0, [[1, 2, 0, 100, 200]]],
+    [500, [[1, 2, 0, 110, 210], [5, 5, 0, 300, 300]]],
+    [1000, []],
+  ];
+  eq(presencePosition(samples as never), { x: 110, y: 210 });
+  eq(presencePosition([[0, [[1, 2, 0, null, null]]]] as never), null);
+});
