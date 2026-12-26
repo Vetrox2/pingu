@@ -6,6 +6,8 @@ const config: CapacitorConfig = {
   webDir: "dist",
   plugins: {
     PushNotifications: { presentationOptions: ["badge", "sound", "alert"] },
+    // aktualizacje interfejsu z GitHub Releases sterowane z src/lib/updater.ts
+    CapacitorUpdater: { autoUpdate: false },
   },
 };
 

@@ -87,8 +87,9 @@ docs/       instrukcja, plan, decyzje (adr/)
 | `npm run dev` | aplikacja lokalnie na http://localhost:5173 |
 | `npm run web` | buduje i publikuje stronę na GitHub Pages (gałąź `gh-pages`) |
 | `npm run apk` | buduje APK do `app/apk/` |
-| `npm run release` | buduje APK i wrzuca go jako GitHub Release |
-| `npm run deploy` | `web` + `release` naraz |
+| `npm run update` | nowa wersja interfejsu jako Release; telefony pobiorą ją same w tle |
+| `npm run release` | to samo + nowe APK (gdy zmieniła się część natywna, np. wtyczki) |
+| `npm run deploy` | `web` + `update` naraz |
 | `npm run functions` | wdraża Edge Functions |
 | `npm run db:push` | wgrywa nowe migracje bazy |
 | `npm run secrets:set` | wgrywa sekrety z `supabase/.env` |

@@ -149,7 +149,9 @@ Strona jest budowana na Twoim komputerze i wypychana na gałąź `gh-pages` (bez
 
 ✅ **Działa, gdy** w Supabase w tabeli `push_tokens` pojawia się wiersz.
 
-**Ważne:** bez `google-services.json` w `android\app` nie włączaj powiadomień, bo aplikacja się wywali. Nowa wersja: uruchom skrypt ponownie i zainstaluj APK na starą (dane zostają). APK w publicznym Release może pobrać każdy, ale bez Kodu dostępu nic nie zobaczy.
+**Aktualizacje:** `npm run update` wydaje nową wersję interfejsu jako Release (`pingu-web-X.Y.Z.zip`); aplikacja na telefonie sprawdza Releases przy starcie i po powrocie, pobiera paczkę w tle i włącza ją przy następnym otwarciu (albo od razu przyciskiem „Teraz”). Nowe APK (`npm run release`) jest potrzebne tylko przy zmianach natywnych: nowe wtyczki, uprawnienia, ikona.
+
+**Ważne:** bez `google-services.json` w `android\app` nie włączaj powiadomień, bo aplikacja się wywali. Nowe APK instalujesz na stare (dane zostają). APK w publicznym Release może pobrać każdy, ale bez Kodu dostępu nic nie zobaczy.
 
 ---
 

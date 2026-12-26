@@ -1,11 +1,6 @@
-﻿# Buduje APK aplikacji Pingu bez otwierania Android Studio i (opcjonalnie) wrzuca je jako GitHub Release.
-# Uruchom z głównego folderu repo:
-#   powershell -ExecutionPolicy Bypass -File tools\build-apk.ps1            # tylko APK
-#   powershell -ExecutionPolicy Bypass -File tools\build-apk.ps1 -Release   # APK + GitHub Release (wymaga gh CLI)
+﻿# Buduje APK aplikacji Pingu bez otwierania Android Studio: npm run apk
+# Wydanie na GitHub robi tools/release.ps1 (npm run release / npm run update).
 # Wymaga: zainstalowanego Android Studio (JDK i SDK), app\.env.local, google-services.json w app\android\app.
-param(
-  [switch]$Release
-)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $app = Join-Path $root "app"
@@ -66,13 +61,4 @@ try {
   Copy-Item (Join-Path $android "app\build\outputs\apk\debug\app-debug.apk") $apk -Force
   Write-Host "`nAPK gotowe: $apk" -ForegroundColor Green
 
-  if ($Release) {
-    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-      Write-Host "Brak gh CLI. Wrzuć plik ręcznie: GitHub -> Releases -> Draft a new release -> przeciągnij APK." -ForegroundColor Yellow
-    } else {
-      $tag = "v$version-$(Get-Date -Format 'yyyyMMdd-HHmm')"
-      Step "GitHub Release $tag"
-      gh release create $tag $apk --title "Pingu $version" --notes "APK do instalacji na telefonie (wersja debug)." --prerelease
-    }
-  }
 } finally { Pop-Location }

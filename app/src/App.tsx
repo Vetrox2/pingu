@@ -9,6 +9,7 @@ import {
   IonTabBar,
   IonTabButton,
   IonTabs,
+  IonToast,
   setupIonicReact,
 } from "@ionic/react";
 import { IonReactRouter } from "@ionic/react-router";
@@ -19,6 +20,7 @@ import { Redirect, Route } from "react-router-dom";
 import { api, setAccessCode, setUnauthorizedHandler } from "./lib/api";
 import { configMissing } from "./lib/config";
 import { initPushListeners } from "./lib/push";
+import { applyNow, initUpdater, type PendingUpdate } from "./lib/updater";
 import { clearAccessCode, loadAccessCode } from "./lib/storage";
 import AccessPage from "./pages/AccessPage";
 import CalibrationPage from "./pages/CalibrationPage";
@@ -96,7 +98,36 @@ function Tabs() {
   );
 }
 
+/** Komunikat o pobranej aktualizacji interfejsu (działa też na ekranie logowania). */
+function UpdateToast() {
+  const [pending, setPending] = useState<PendingUpdate | null>(null);
+  useEffect(() => {
+    initUpdater(setPending);
+  }, []);
+  return (
+    <IonToast
+      isOpen={!!pending}
+      onDidDismiss={() => setPending(null)}
+      message={pending ? `Pobrano wersję ${pending.version}. Włączy się po ponownym otwarciu aplikacji.` : ""}
+      position="top"
+      buttons={[
+        { text: "Teraz", handler: () => { if (pending) applyNow(pending); } },
+        { text: "Później", role: "cancel" },
+      ]}
+    />
+  );
+}
+
 export default function App() {
+  return (
+    <>
+      <AppContent />
+      <UpdateToast />
+    </>
+  );
+}
+
+function AppContent() {
   const [code, setCode] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {

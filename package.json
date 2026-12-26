@@ -6,13 +6,14 @@
     "dev": "npm --prefix app run dev",
     "web": "npm --prefix app run deploy:pages",
     "apk": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-apk.ps1",
-    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-apk.ps1 -Release",
-    "deploy": "npm run web && npm run release",
+    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Apk",
+    "deploy": "npm run web && npm run update",
     "db:push": "npx supabase db push --remote",
     "functions": "npx supabase functions deploy --project-ref buoprnbdxqbhqxmejjck",
     "secrets:set": "npx supabase secrets set --env-file supabase/.env --project-ref buoprnbdxqbhqxmejjck",
     "secrets:new": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/gen-secrets.ps1",
     "test": "npm --prefix app test",
-    "test:alert": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/test-alert.ps1"
+    "test:alert": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/test-alert.ps1",
+    "update": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1"
   }
 }
