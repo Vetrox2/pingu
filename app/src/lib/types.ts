@@ -26,6 +26,19 @@ export interface Plan {
   layout: Layout;
   updated_at: string;
   calibration?: Calibration | null;
+  /** tylko na liście Planów */
+  calibration_summary?: { rms_error_cm: number; points: number; created_at: string } | null;
+}
+
+export interface PendingAlert {
+  id: number;
+  kind: string;
+  created_at: string;
+  plan_id: string | null;
+  plan_x_cm: number | null;
+  plan_y_cm: number | null;
+  recording_id: number | null;
+  recording_started_at?: string | null;
 }
 
 export interface RadarStatus {
@@ -42,7 +55,7 @@ export interface Session {
   away_mode: boolean;
   away_since: string | null;
   radar: RadarStatus;
-  pending_alert: { id: number; kind: string; created_at: string } | null;
+  pending_alert: PendingAlert | null;
 }
 
 export interface Recording {
@@ -62,6 +75,10 @@ export interface Alert {
   created_at: string;
   answered_at: string | null;
   answer: "me" | "not_me" | null;
+  plan_id: string | null;
+  plan_x_cm: number | null;
+  plan_y_cm: number | null;
+  recording_id: number | null;
 }
 
 /** Ramka Podglądu na żywo z ESP: t = czas ESP (ms), c = [[x_mm, y_mm, v_cm_s], ...] */

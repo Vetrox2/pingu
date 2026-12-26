@@ -1,7 +1,8 @@
 // Rysunek Planu (react-konva): Obrys, Meble, Radar z polem widzenia, kropki, ślady, mapa cieplna.
 // Jednostki wewnątrz: cm Planu (grupa jest skalowana do rozmiaru ekranu).
 import type Konva from "konva";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useTheme } from "../lib/theme";
 import { Circle, Group, Layer, Line, Rect, Stage, Text, Transformer, Wedge } from "react-konva";
 import type { Layout, Pose, Rect as PlanRect } from "@shared/geometry.ts";
 import { rectBounds } from "@shared/geometry.ts";
@@ -9,7 +10,7 @@ import { useElementSize } from "../lib/hooks";
 
 export const SNAP_CM = 5;
 const snap = (v: number) => Math.round(v / SNAP_CM) * SNAP_CM;
-export const DOT_COLORS = ["#ef4444", "#3b82f6", "#22c55e"];
+export const DOT_COLORS = ["#2563eb", "#ea580c", "#16a34a"];
 
 export interface Bounds {
   minX: number;
@@ -44,16 +45,7 @@ interface Props {
   height?: string;
 }
 
-function usePrefersDark() {
-  const [dark, setDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const on = () => setDark(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return dark;
-}
+const usePrefersDark = () => useTheme() === "dark";
 
 function computeBounds(p: Props): Bounds {
   const b: Bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
@@ -97,9 +89,10 @@ export function PlanCanvas(props: Props) {
   const oy = (size.height - bh * scale) / 2 - bounds.minY * scale;
   const px = (n: number) => n / scale; // piksele ekranu -> cm Planu
 
+  // paleta „Arktyka”, jasna i nocna (jak tokeny w theme.css)
   const colors = dark
-    ? { room: "#1f2937", wall: "#94a3b8", furn: "#374151", furnText: "#e5e7eb", radar: "#f59e0b", fov: "rgba(245,158,11,0.10)" }
-    : { room: "#f8fafc", wall: "#334155", furn: "#e2e8f0", furnText: "#334155", radar: "#d97706", fov: "rgba(217,119,6,0.10)" };
+    ? { room: "#182a3b", wall: "#34506b", furn: "#22384d", furnText: "#b6c8da", radar: "#e6f1fb", fov: "rgba(56,189,248,0.16)", select: "#60a5fa", selFill: "#1e3a5f", selText: "#e6f1fb", ring: "#13212f" }
+    : { room: "#f3f8fc", wall: "#bcd3e6", furn: "#dbe9f5", furnText: "#3b5873", radar: "#0f2a3d", fov: "rgba(56,189,248,0.13)", select: "#1d4ed8", selFill: "#dbeafe", selText: "#1e3a8a", ring: "#ffffff" };
 
   useEffect(() => {
     const tr = trRef.current;
@@ -163,10 +156,10 @@ export function PlanCanvas(props: Props) {
         <Rect
           width={r.w}
           height={r.h}
-          fill={kind === "room" ? colors.room : colors.furn}
-          stroke={kind === "room" ? colors.wall : colors.wall}
-          strokeWidth={px(kind === "room" ? 3 : 1)}
-          opacity={kind === "furn" ? 0.9 : 1}
+          cornerRadius={px(kind === "room" ? 14 : 10)}
+          fill={selectedId === id ? colors.selFill : kind === "room" ? colors.room : colors.furn}
+          stroke={selectedId === id ? colors.select : kind === "room" ? colors.wall : undefined}
+          strokeWidth={selectedId === id ? px(3) : kind === "room" ? px(3) : 0}
         />
         {label && (
           <Text
@@ -175,8 +168,10 @@ export function PlanCanvas(props: Props) {
             height={r.h}
             align="center"
             verticalAlign="middle"
-            fontSize={px(12)}
-            fill={colors.furnText}
+            fontSize={px(13)}
+            fontStyle="bold"
+            fontFamily="Nunito, system-ui, sans-serif"
+            fill={selectedId === id ? colors.selText : colors.furnText}
             listening={false}
           />
         )}
@@ -198,8 +193,9 @@ export function PlanCanvas(props: Props) {
                   y={c.cy * props.heat!.cell}
                   width={props.heat!.cell}
                   height={props.heat!.cell}
-                  fill="#ef4444"
-                  opacity={0.1 + 0.7 * (c.n / heatMax)}
+                  fill={c.n / heatMax > 0.66 ? "#dc2626" : c.n / heatMax > 0.33 ? "#fb923c" : "#fde68a"}
+                  cornerRadius={px(3)}
+                  opacity={0.35 + 0.6 * (c.n / heatMax)}
                   listening={false}
                 />
               ))}
@@ -207,7 +203,7 @@ export function PlanCanvas(props: Props) {
               {radar && (
                 <Group x={radar.x} y={radar.y} listening={false}>
                   <Wedge radius={600} angle={120} rotation={radar.headingDeg - 90 - 60} fill={colors.fov} />
-                  <Circle radius={px(8)} fill={colors.radar} />
+                  <Circle radius={px(9)} fill={colors.radar} />
                   <Line points={[0, 0, Math.sin((radar.headingDeg * Math.PI) / 180) * px(22), -Math.cos((radar.headingDeg * Math.PI) / 180) * px(22)]} stroke={colors.radar} strokeWidth={px(3)} />
                 </Group>
               )}
@@ -216,8 +212,8 @@ export function PlanCanvas(props: Props) {
                   key={`trail${i}`}
                   points={t.flatMap((p) => [p.x, p.y])}
                   stroke={DOT_COLORS[i % 3]}
-                  strokeWidth={px(3)}
-                  opacity={0.4}
+                  strokeWidth={px(5)}
+                  opacity={0.25}
                   lineCap="round"
                   lineJoin="round"
                   listening={false}
@@ -225,12 +221,12 @@ export function PlanCanvas(props: Props) {
               ))}
               {props.markers?.map((m, i) => (
                 <Group key={`m${i}`} x={m.x} y={m.y} listening={false}>
-                  <Circle radius={px(7)} stroke={m.color ?? "#8b5cf6"} strokeWidth={px(3)} />
-                  {m.label && <Text text={m.label} x={px(9)} y={-px(16)} fontSize={px(13)} fill={m.color ?? "#8b5cf6"} />}
+                  <Circle radius={px(12)} fill={colors.ring} stroke={m.color ?? "#16a34a"} strokeWidth={px(4)} />
+                  {m.label && <Text text={m.label} x={px(15)} y={-px(7)} fontSize={px(13)} fontStyle="bold" fontFamily="Nunito, system-ui, sans-serif" fill={m.color ?? (dark ? "#86efac" : "#166534")} />}
                 </Group>
               ))}
               {props.dots?.map((d, i) => (
-                <Circle key={`d${i}`} x={d.x} y={d.y} radius={px(10)} fill={DOT_COLORS[i % 3]} stroke="#fff" strokeWidth={px(2)} listening={false} />
+                <Circle key={`d${i}`} x={d.x} y={d.y} radius={px(12)} fill={DOT_COLORS[i % 3]} stroke={colors.ring} strokeWidth={px(4)} listening={false} />
               ))}
             </Group>
             {editable && (

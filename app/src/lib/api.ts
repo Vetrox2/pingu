@@ -70,13 +70,14 @@ export const api = {
   recordingSamples: (id: number) =>
     call<{ recording: Recording; samples: PlaybackSample[] }>("GET", `recordings/${id}/samples`),
   heatmap: (planId: string, from: Date, to: Date, cell = 20) =>
-    call<{ cell: number; cells: { cx: number; cy: number; n: number }[] }>(
+    call<{ cell: number; cells: { cx: number; cy: number; n: number }[]; hours: { h: number; n: number }[] }>(
       "GET",
       `heatmap?${q({ plan_id: planId, from: from.toISOString(), to: to.toISOString(), cell: String(cell) })}`,
     ),
 
   pushToken: (token: string) => call<{ ok: true }>("POST", "push-token", { token }),
-  alerts: () => call<Alert[]>("GET", "alerts"),
+  alerts: (from?: Date, to?: Date) =>
+    call<Alert[]>("GET", `alerts?${q({ from: from?.toISOString(), to: to?.toISOString() })}`),
   answerAlert: (id: number, answer: "me" | "not_me") => call<{ ok: true }>("POST", `alerts/${id}/answer`, { answer }),
   diagnostics: () =>
     call<{

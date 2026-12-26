@@ -1,9 +1,9 @@
 import {
-  IonAlert,
   IonApp,
   IonContent,
   IonIcon,
   IonLabel,
+  IonModal,
   IonRouterOutlet,
   IonSpinner,
   IonTabBar,
@@ -13,7 +13,8 @@ import {
   setupIonicReact,
 } from "@ionic/react";
 import { IonReactRouter } from "@ionic/react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { Mascot, MiniPlan } from "./components/Ui";
 import { radioOutline, settingsOutline, gridOutline, timeOutline } from "ionicons/icons";
 import { useEffect, useState } from "react";
 import { Redirect, Route } from "react-router-dom";
@@ -38,9 +39,10 @@ const queryClient = new QueryClient({
 
 const basename = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-/** Dialog po stuknięciu w powiadomienie „Ktoś jest w pokoju”. */
+/** Arkusz po stuknięciu w powiadomienie „Ktoś jest w pokoju”: gdzie i od kiedy, plus „To ja / To nie ja”. */
 function AlertHost() {
   const [alert, setAlert] = useState<{ id: number; kind: string } | null>(null);
+  const [now, setNow] = useState(Date.now());
   useEffect(() => {
     // słuchacze najpierw (stuknięcie w powiadomienie przy zimnym starcie), potem zgoda i rejestracja:
     // przy pierwszym uruchomieniu Android pokaże pytanie, później tylko odświeża token FCM
@@ -49,21 +51,57 @@ function AlertHost() {
       .then((ok) => setFlag("push", ok))
       .catch((e) => console.error("push:", e));
   }, []);
+  const open = !!alert && alert.kind === "presence";
+  const session = useQuery({ queryKey: ["session"], queryFn: api.session, enabled: open });
+  const pending = session.data?.pending_alert?.id === alert?.id ? session.data?.pending_alert : null;
+  const plan = useQuery({
+    queryKey: ["plan", pending?.plan_id],
+    queryFn: () => api.plan(pending!.plan_id!),
+    enabled: open && !!pending?.plan_id,
+  });
+  useEffect(() => {
+    if (!open) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [open]);
+
   const answer = (a: "me" | "not_me") => {
     if (!alert) return;
-    api.answerAlert(alert.id, a).then(() => queryClient.invalidateQueries({ queryKey: ["session"] }));
+    const id = alert.id;
+    setAlert(null);
+    api.answerAlert(id, a).then(() => queryClient.invalidateQueries({ queryKey: ["session"] }));
   };
+  const since = pending?.recording_started_at ?? pending?.created_at;
+  const secs = since ? Math.max(0, Math.round((now - Date.parse(since)) / 1000)) : null;
+  const marker = pending?.plan_x_cm != null && pending.plan_y_cm != null ? { x: pending.plan_x_cm, y: pending.plan_y_cm } : null;
+
   return (
-    <IonAlert
-      isOpen={!!alert && alert.kind === "presence"}
-      onDidDismiss={() => setAlert(null)}
-      header="Ktoś jest w pokoju"
-      message="Pingu wykrył ruch w Trybie poza domem. Czy to Ty?"
-      buttons={[
-        { text: "To nie ja", role: "destructive", handler: () => answer("not_me") },
-        { text: "To ja", role: "confirm", handler: () => answer("me") },
-      ]}
-    />
+    <IonModal isOpen={open} onDidDismiss={() => setAlert(null)} className="p-sheet">
+      <div className="p-sheet-body">
+        <div className="p-row">
+          <Mascot mood="alarm" size={48} bg="#fdba74" />
+          <div className="p-grow">
+            <div style={{ fontSize: 20, fontWeight: 800 }}>Ktoś jest w pokoju</div>
+            <div className="p-muted">Tryb poza domem · Pingu wykrył ruch</div>
+          </div>
+        </div>
+        <div className="p-row" style={{ gap: 14, alignItems: "stretch" }}>
+          {plan.data ? <MiniPlan layout={plan.data.layout} size={120} marker={marker} /> : <div style={{ width: 120, height: 120, borderRadius: 16, background: "var(--p-plan-bg)" }} />}
+          <div className="p-grow" style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 4 }}>
+            <div className="p-k" style={{ fontSize: 12, fontWeight: 700, color: "var(--p-muted)" }}>{plan.data?.name ?? "Pokój"}</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: "var(--p-warm)" }}>
+              {secs === null ? "teraz" : secs < 90 ? `tu, od ${secs} s` : `tu, od ${Math.round(secs / 60)} min`}
+            </div>
+            <div className="p-muted" style={{ fontSize: 13 }}>Pomarańczowa kropka to miejsce wykrycia</div>
+          </div>
+        </div>
+        <div className="p-grid2">
+          <button className="p-btn p-btn--warm" onClick={() => answer("me")}>To ja</button>
+          <button className="p-btn p-btn--warm-ghost" onClick={() => answer("not_me")}>To nie ja</button>
+        </div>
+        <div className="p-muted" style={{ fontSize: 12, textAlign: "center" }}>„To ja” wyłącza Tryb poza domem</div>
+      </div>
+    </IonModal>
   );
 }
 
@@ -147,48 +185,45 @@ function AppContent() {
     });
   }, []);
 
+  // jeden <IonApp> na całe życie aplikacji: Ionic portaluje modale do pierwszego znalezionego ion-app,
+  // więc podmiana IonApp (ładowanie -> kod -> zakładki) zostawiała arkusz alertu w odpiętym węźle
+  let body: React.ReactNode;
   if (configMissing) {
-    return (
-      <IonApp>
-        <IonContent className="ion-padding">
-          <h2>Brak konfiguracji</h2>
-          <p>Ustaw VITE_SUPABASE_URL i VITE_SUPABASE_PUBLISHABLE_KEY (plik app/.env.local albo zmienne w GitHub Actions).</p>
-        </IonContent>
-      </IonApp>
+    body = (
+      <IonContent className="ion-padding">
+        <h2>Brak konfiguracji</h2>
+        <p>Ustaw VITE_SUPABASE_URL i VITE_SUPABASE_PUBLISHABLE_KEY (plik app/.env.local albo zmienne w GitHub Actions).</p>
+      </IonContent>
     );
-  }
-
-  if (code === undefined) {
-    return (
-      <IonApp>
-        <IonContent className="ion-padding ion-text-center">
-          <IonSpinner />
-        </IonContent>
-      </IonApp>
+  } else if (code === undefined) {
+    body = (
+      <IonContent className="ion-padding ion-text-center">
+        <IonSpinner />
+      </IonContent>
     );
-  }
-
-  if (!code) {
-    return (
-      <IonApp>
-        <AccessPage
-          onDone={(c) => {
-            setAccessCode(c);
-            setCode(c);
-          }}
-        />
-      </IonApp>
+  } else if (!code) {
+    body = (
+      <AccessPage
+        onDone={(c) => {
+          setAccessCode(c);
+          setCode(c);
+        }}
+      />
+    );
+  } else {
+    body = (
+      <>
+        <IonReactRouter basename={basename}>
+          <Tabs />
+        </IonReactRouter>
+        <AlertHost />
+      </>
     );
   }
 
   return (
     <QueryClientProvider client={queryClient}>
-      <IonApp>
-        <IonReactRouter basename={basename}>
-          <Tabs />
-        </IonReactRouter>
-        <AlertHost />
-      </IonApp>
+      <IonApp>{body}</IonApp>
     </QueryClientProvider>
   );
 }

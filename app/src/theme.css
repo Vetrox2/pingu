@@ -1,67 +1,215 @@
+/* Pingu · kierunek „Arktyka” (projekt w Claude Design, strona „B · ekrany”) */
 :root {
-  --ion-color-primary: #0f766e;
-  --ion-color-primary-rgb: 15, 118, 110;
+  --p-bg: #eef6fb;
+  --p-surface: #ffffff;
+  --p-ink: #0f2a3d;
+  --p-muted: #55708a;
+  --p-soft: #3b5873;
+  --p-line: #e2ecf4;
+  --p-primary: #1d4ed8;
+  --p-primary-soft: #dbeafe;
+  --p-sky: #38bdf8;
+  --p-tab-on: #e0effa;
+  --p-warm: #ea580c;
+  --p-warm-bg: #fff1e6;
+  --p-warm-ink: #7c2d12;
+  --p-danger-bg: #fee2e2;
+  --p-danger-ink: #7f1d1d;
+  --p-ok-bg: #e0f2e9;
+  --p-ok-ink: #166534;
+  --p-warn-bg: #fef3c7;
+  --p-warn-ink: #78350f;
+  --p-shadow: 0 6px 20px rgba(15, 42, 61, 0.08);
+  --p-on-primary: #ffffff;
+  --p-field-border: #bcd3e6;
+  --p-seg-bg: #dbe9f5;
+  --p-switch-off: #cbd9e6;
+  --p-disabled-bg: #cbd9e6;
+  --p-warm-sub: #9a3412;
+  --p-warm-icon-bg: #fed7aa;
+  --p-warm-ghost-border: #fdba74;
+  --p-danger-sub: #991b1b;
+  --p-danger-icon-bg: #fecaca;
+  --p-danger-btn: #b91c1c;
+  --p-dark-card: #0f2a3d;
+  --p-dark-card-sub: #b6cbdc;
+  --p-plan-bg: #f3f8fc;
+  --p-wall: #bcd3e6;
+  --p-furn: #dbe9f5;
+  --p-chip-grey-bg: #eef2f6;
+  --p-chip-grey-ink: #475569;
+  --p-chip-sky-bg: #e0f2fe;
+  --p-chip-sky-ink: #075985;
+
+  --ion-font-family: "Nunito", system-ui, sans-serif;
+  --ion-background-color: var(--p-bg);
+  --ion-text-color: var(--p-ink);
+  --ion-color-primary: #1d4ed8;
+  --ion-color-primary-rgb: 29, 78, 216;
   --ion-color-primary-contrast: #ffffff;
-  --ion-color-primary-shade: #0d6861;
-  --ion-color-primary-tint: #27847d;
+  --ion-color-primary-shade: #1a45be;
+  --ion-color-primary-tint: #3460dc;
+  --ion-toolbar-background: var(--p-bg);
+  --ion-item-background: transparent;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ion-color-primary: #2dd4bf;
-    --ion-color-primary-rgb: 45, 212, 191;
-    --ion-color-primary-contrast: #042f2e;
-    --ion-color-primary-shade: #28baa8;
-    --ion-color-primary-tint: #42d8c5;
-  }
+/* Tryb ciemny: ta sama „Arktyka”, nocą. data-theme ustawia lib/theme.ts (system / jasny / ciemny) */
+:root[data-theme="dark"] {
+  --p-bg: #0b1622;
+  --p-surface: #13212f;
+  --p-ink: #e6f1fb;
+  --p-muted: #93a9bf;
+  --p-soft: #b6c8da;
+  --p-line: #223244;
+  --p-primary: #2563eb;
+  --p-primary-soft: #1e3a5f;
+  --p-sky: #38bdf8;
+  --p-tab-on: #1e3a5f;
+  --p-warm: #ea580c;
+  --p-warm-bg: #3a2216;
+  --p-warm-ink: #fed7aa;
+  --p-danger-bg: #3b1a1f;
+  --p-danger-ink: #fecaca;
+  --p-ok-bg: #12332a;
+  --p-ok-ink: #86efac;
+  --p-warn-bg: #3a2e12;
+  --p-warn-ink: #fde68a;
+  --p-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  --p-field-border: #34506b;
+  --p-seg-bg: #1a2b3c;
+  --p-switch-off: #34506b;
+  --p-disabled-bg: #223244;
+  --p-warm-sub: #fdba74;
+  --p-warm-icon-bg: #5a2e14;
+  --p-warm-ghost-border: #9a3412;
+  --p-danger-sub: #fca5a5;
+  --p-danger-icon-bg: #5b2128;
+  --p-danger-btn: #fca5a5;
+  --p-dark-card: #1e3a5f;
+  --p-dark-card-sub: #b6cbdc;
+  --p-plan-bg: #182a3b;
+  --p-wall: #34506b;
+  --p-furn: #22384d;
+  --p-chip-grey-bg: #223244;
+  --p-chip-grey-ink: #b6c8da;
+  --p-chip-sky-bg: #0c3a52;
+  --p-chip-sky-ink: #7dd3fc;
+  --ion-color-primary: #60a5fa;
+  --ion-color-primary-rgb: 96, 165, 250;
+  --ion-color-primary-contrast: #0b1622;
+  color-scheme: dark;
 }
 
-.canvas-card {
-  margin: 8px;
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--ion-color-step-50, #f4f5f8);
-}
+body { color: var(--p-ink); }
+ion-content { --background: var(--p-bg); }
 
-.page-column {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+/* dolny pasek zakładek: pływająca biała karta */
+ion-tab-bar {
+  --background: var(--p-surface);
+  --border: 0;
+  margin: 0 12px calc(14px + var(--ion-safe-area-bottom, 0px));
+  height: 66px;
+  padding: 6px;
+  border-radius: 24px;
+  box-shadow: var(--p-shadow);
 }
+ion-tab-button {
+  --color: var(--p-muted);
+  --color-selected: var(--p-ink);
+  --ripple-color: transparent;
+  border-radius: 18px;
+  font-weight: 700;
+}
+ion-tab-button ion-label { font-size: 12px; font-weight: 700; margin-top: 2px; }
+ion-tab-button.tab-selected { background: var(--p-tab-on); }
+ion-tab-button.tab-selected ion-label { font-weight: 800; }
 
-.grow {
-  flex: 1 1 auto;
-  min-height: 0;
-}
+/* układ strony */
+.p-page { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; min-height: 100%; box-sizing: border-box; }
+.p-head { display: flex; align-items: center; gap: 12px; padding: calc(20px + var(--ion-safe-area-top, 0px)) 4px 2px; }
+.p-head h1 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.2; }
+.p-head .p-over { font-size: 14px; color: var(--p-muted); font-weight: 700; }
+.p-title { margin: 0; font-size: 28px; font-weight: 800; flex: 1; }
+.p-muted { color: var(--p-muted); font-size: 13px; }
+.p-lead { margin: 0 4px; font-size: 15px; line-height: 1.45; }
+.p-row { display: flex; align-items: center; gap: 10px; }
+.p-grow { flex: 1 1 auto; min-width: 0; }
+.p-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
-.muted {
-  color: var(--ion-color-medium);
-  font-size: 0.85rem;
-}
+/* karty */
+.p-card { background: var(--p-surface); border-radius: 22px; padding: 14px 16px; }
+.p-card h3 { margin: 0; font-size: 16px; font-weight: 800; }
+.p-card--warm { background: var(--p-warm-bg); }
+.p-card--danger { background: var(--p-danger-bg); color: var(--p-danger-ink); }
+.p-card--ok { background: var(--p-ok-bg); color: var(--p-ok-ink); }
+.p-card--dark { background: var(--p-dark-card); color: #ffffff; }
+.p-tile { background: var(--p-surface); border-radius: 20px; padding: 12px 14px; }
+.p-tile .p-k { font-size: 12px; color: var(--p-muted); font-weight: 700; }
+.p-tile .p-v { font-size: 16px; font-weight: 800; }
+.p-plan { position: relative; background: var(--p-surface); border-radius: 26px; box-shadow: var(--p-shadow); overflow: hidden; }
+.p-plan--grow { flex: 1 1 360px; min-height: 300px; }
+.p-banner { display: flex; align-items: center; gap: 8px; padding: 10px 16px; margin: 0 -16px; background: var(--p-warn-bg); color: var(--p-warn-ink); font-size: 13px; font-weight: 800; }
 
-.toolbar-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px 8px;
-  align-items: center;
-}
+/* przyciski */
+.p-btn { appearance: none; border: 0; border-radius: 18px; height: 52px; padding: 0 18px; font: inherit; font-size: 16px; font-weight: 800; background: var(--p-primary); color: var(--p-on-primary); display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; text-decoration: none; }
+.p-btn:disabled { background: var(--p-disabled-bg); color: var(--p-soft); cursor: default; }
+.p-btn--sm { height: 44px; border-radius: 14px; font-size: 15px; padding: 0 14px; }
+.p-btn--ghost { background: var(--p-surface); color: var(--p-primary); }
+.p-btn--soft { background: var(--p-bg); color: var(--p-ink); }
+.p-btn--warm { background: var(--p-warm); color: #fff; }
+.p-btn--warm-ghost { background: var(--p-surface); color: var(--p-warm-sub); border: 2px solid var(--p-warm-ghost-border); }
+.p-btn--danger-soft { background: var(--p-danger-bg); color: var(--p-danger-btn); }
+.p-btn--block { width: 100%; }
+.p-icon-btn { appearance: none; border: 0; width: 44px; height: 44px; border-radius: 14px; background: var(--p-surface); color: var(--p-ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
 
-.num-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 0 8px 8px;
-}
+/* chipy i segmenty */
+.p-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--p-ok-bg); color: var(--p-ok-ink); }
+.p-chip--grey { background: var(--p-chip-grey-bg); color: var(--p-chip-grey-ink); }
+.p-chip--warm { background: var(--p-warm-bg); color: var(--p-warm-sub); }
+.p-chip--sky { background: var(--p-chip-sky-bg); color: var(--p-chip-sky-ink); }
+.p-dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; flex: none; }
+.p-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; border-radius: 16px; background: var(--p-seg-bg); }
+.p-seg button { appearance: none; border: 0; height: 40px; border-radius: 12px; background: transparent; color: var(--p-soft); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.p-seg button[aria-pressed="true"] { background: var(--p-surface); color: var(--p-ink); font-weight: 800; }
+.p-pills { display: flex; gap: 8px; flex: none; flex-wrap: nowrap; }
+.p-pills button { appearance: none; border: 0; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--p-surface); color: var(--p-soft); font: inherit; font-weight: 800; cursor: pointer; }
+.p-pills button[aria-pressed="true"] { background: var(--p-ink); color: var(--p-bg); }
 
-.num-grid ion-input {
-  --padding-start: 6px;
-  font-size: 0.9rem;
-}
+/* przełącznik */
+.p-switch { appearance: none; border: 0; width: 54px; height: 32px; border-radius: 999px; background: var(--p-switch-off); position: relative; padding: 0; cursor: pointer; flex: none; transition: background 0.15s; }
+.p-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.p-switch[aria-checked="true"] { background: var(--p-sky); }
+.p-switch[aria-checked="true"]::after { transform: translateX(22px); }
 
-.pingu-hero {
-  font-size: 64px;
-  line-height: 1;
-  text-align: center;
-  margin-top: 12vh;
-}
+/* pole tekstowe */
+.p-field { height: 56px; box-sizing: border-box; border-radius: 18px; border: 2px solid var(--p-field-border); background: var(--p-surface); padding: 0 18px; font: inherit; font-size: 18px; color: var(--p-ink); width: 100%; }
+.p-field:focus { outline: none; border-color: var(--p-primary); }
+
+/* kroki kreatora */
+.p-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.p-steps li { padding: 8px 0; border-radius: 14px; background: var(--p-surface); color: var(--p-muted); text-align: center; font-size: 13px; font-weight: 700; }
+.p-steps li.on { background: var(--p-primary); color: var(--p-on-primary); font-weight: 800; }
+.p-steps li.done { background: var(--p-primary-soft); color: var(--p-ink); font-weight: 800; }
+
+/* krokomierz wymiarów */
+.p-stepper { display: flex; align-items: center; justify-content: space-between; padding: 6px; border-radius: 16px; background: var(--p-bg); }
+.p-stepper button { appearance: none; border: 0; width: 40px; height: 40px; border-radius: 12px; background: var(--p-surface); color: var(--p-ink); font: inherit; font-size: 20px; font-weight: 800; cursor: pointer; }
+.p-stepper .p-k { font-size: 11px; color: var(--p-muted); font-weight: 700; text-align: center; }
+.p-stepper input { width: 70px; border: 0; background: transparent; text-align: center; font: inherit; font-size: 17px; font-weight: 800; color: var(--p-ink); }
+
+/* pasek postępu */
+.p-progress { height: 10px; border-radius: 5px; background: var(--p-line); overflow: hidden; }
+.p-progress > span { display: block; height: 100%; border-radius: 5px; background: var(--p-primary); }
+
+/* lista kart klikanych */
+.p-list { display: flex; flex-direction: column; gap: 8px; }
+.p-list-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 20px; background: var(--p-surface); color: var(--p-ink); text-decoration: none; border: 0; font: inherit; text-align: left; cursor: pointer; width: 100%; }
+.p-badge-icon { width: 44px; height: 44px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
+
+.pingu-hero { display: flex; justify-content: center; margin-top: 12vh; }
+
+/* Arkusz alertu: modal przyklejony do dołu ekranu */
+ion-modal.p-sheet { --height: auto; --width: 100%; --max-width: 560px; --border-radius: 28px 28px 0 0; --background: var(--p-surface); align-items: flex-end; }
+ion-modal.p-sheet .ion-page { position: relative; display: block; contain: content; }
+.p-sheet-body { padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; color: var(--p-ink); font-family: var(--p-font, inherit); }

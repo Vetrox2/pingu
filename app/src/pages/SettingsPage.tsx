@@ -1,136 +1,155 @@
-import {
-  IonButton,
-  IonContent,
-  IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonNote,
-  IonPage,
-  IonTitle,
-  IonToolbar,
-  useIonAlert,
-  useIonToast,
-} from "@ionic/react";
+import { IonContent, IonPage, useIonAlert, useIonToast } from "@ionic/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Icon, Switch } from "../components/Ui";
 import { api } from "../lib/api";
 import { APP_VERSION } from "../lib/config";
 import { formatAgo } from "../lib/hooks";
 import { enablePush, pushSupported } from "../lib/push";
 import { clearAccessCode, getFlag, setFlag } from "../lib/storage";
+import { getThemeMode, setThemeMode, type ThemeMode } from "../lib/theme";
 
-const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
+const mb = (b: number) => `${(b / 1024 / 1024).toFixed(0)} MB`;
+const DB_LIMIT = 500 * 1024 * 1024;
+const THEMES: { key: ThemeMode; label: string }[] = [
+  { key: "system", label: "Jak system" },
+  { key: "light", label: "Jasny" },
+  { key: "dark", label: "Ciemny" },
+];
 
 export default function SettingsPage() {
   const [presentAlert] = useIonAlert();
   const [toast] = useIonToast();
   const [pushOn, setPushOn] = useState(false);
+  const [theme, setTheme] = useState<ThemeMode>(getThemeMode);
   const diag = useQuery({ queryKey: ["diagnostics"], queryFn: api.diagnostics, refetchInterval: 30_000 });
-  const alerts = useQuery({ queryKey: ["alerts"], queryFn: api.alerts });
+  const alerts = useQuery({ queryKey: ["alerts"], queryFn: () => api.alerts() });
 
   useEffect(() => {
     getFlag("push").then(setPushOn);
   }, []);
 
-  const turnOnPush = async () => {
+  const togglePush = async (on: boolean) => {
+    if (!on) {
+      toast({ message: "Wyłączysz je w ustawieniach Androida: Aplikacje › Pingu › Powiadomienia", duration: 3500, position: "top" });
+      return;
+    }
     try {
       const ok = await enablePush();
       await setFlag("push", ok);
       setPushOn(ok);
-      toast({ message: ok ? "Powiadomienia włączone" : "Brak zgody na powiadomienia", duration: 2000, position: "top" });
+      toast({ message: ok ? "Powiadomienia włączone" : "Brak zgody: włącz powiadomienia dla Pingu w ustawieniach Androida", duration: 3000, position: "top" });
     } catch (e) {
       toast({ message: `Błąd: ${(e as Error).message}`, duration: 3000, color: "danger", position: "top" });
     }
   };
 
+  const pickTheme = (m: ThemeMode) => {
+    setTheme(m);
+    setThemeMode(m);
+  };
+
   const logout = () =>
     presentAlert({
-      header: "Wylogować?",
-      message: "Aplikacja zapomni Kod dostępu na tym urządzeniu.",
+      header: "Zapomnieć kod dostępu?",
+      message: "Na tym urządzeniu trzeba będzie wpisać go ponownie.",
       buttons: [
         "Anuluj",
-        {
-          text: "Wyloguj",
-          role: "destructive",
-          handler: async () => {
-            await clearAccessCode();
-            window.location.reload();
-          },
-        },
+        { text: "Zapomnij", role: "destructive", handler: async () => { await clearAccessCode(); window.location.reload(); } },
       ],
     });
 
   const r = diag.data?.radar;
   const st = diag.data?.stats;
+  const used = st ? Math.min(1, st.db_bytes / DB_LIMIT) : 0;
 
   return (
     <IonPage>
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>Ustawienia</IonTitle>
-        </IonToolbar>
-      </IonHeader>
       <IonContent>
-        <IonList>
-          <IonListHeader>Powiadomienia</IonListHeader>
-          <IonItem>
-            <IonLabel>
-              Push na tym telefonie
-              <p>{pushSupported() ? (pushOn ? "włączone" : "wyłączone: jeśli przycisk nie pyta o zgodę, włącz powiadomienia dla Pingu w ustawieniach Androida") : "dostępne tylko w aplikacji Android"}</p>
-            </IonLabel>
-            {pushSupported() && (
-              <IonButton slot="end" onClick={turnOnPush}>
-                {pushOn ? "Zarejestruj ponownie" : "Włącz"}
-              </IonButton>
-            )}
-          </IonItem>
+        <div className="p-page">
+          <header className="p-head"><h1 className="p-title">Ustawienia</h1></header>
 
-          <IonListHeader>Radar</IonListHeader>
-          <IonItem>
-            <IonLabel>Ostatni sygnał</IonLabel>
-            <IonNote slot="end">{r ? formatAgo(r.last_seen_at) : "…"}</IonNote>
-          </IonItem>
-          <IonItem>
-            <IonLabel>Firmware / Wi-Fi</IonLabel>
-            <IonNote slot="end">{r?.firmware ?? "?"} · {r?.rssi_dbm ?? "?"} dBm</IonNote>
-          </IonItem>
-          <IonItem>
-            <IonLabel>Czas pracy od restartu</IonLabel>
-            <IonNote slot="end">{r?.uptime_s != null ? `${Math.round(r.uptime_s / 60)} min` : "?"}</IonNote>
-          </IonItem>
+          <section className="p-card p-row">
+            <span className="p-badge-icon" style={{ width: 44, height: 44, borderRadius: 16, background: "var(--p-primary-soft)", color: "var(--p-primary)" }}><Icon name="bell" size={22} /></span>
+            <div className="p-grow">
+              <h3>Powiadomienia</h3>
+              <div className="p-muted">
+                {!pushSupported() ? "Działają tylko w aplikacji na Androida" : pushOn ? "Włączone na tym telefonie" : "Wyłączone: Pingu Cię nie zapinguje"}
+              </div>
+            </div>
+            {pushSupported() && <Switch checked={pushOn} label="Powiadomienia" onChange={togglePush} />}
+          </section>
 
-          <IonListHeader>Baza danych (limit darmowy: 500 MB)</IonListHeader>
-          <IonItem>
-            <IonLabel>Cała baza / Historia ruchu</IonLabel>
-            <IonNote slot="end">{st ? `${mb(st.db_bytes)} / ${mb(st.history_bytes)}` : "…"}</IonNote>
-          </IonItem>
-          <IonItem>
-            <IonLabel>Nagrania / paczki</IonLabel>
-            <IonNote slot="end">{st ? `${st.recordings} / ${st.batches}` : "…"}</IonNote>
-          </IonItem>
+          <section className="p-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="p-row">
+              <span className="p-badge-icon" style={{ width: 44, height: 44, borderRadius: 16, background: "var(--p-primary-soft)", color: "var(--p-primary)" }}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
+              </span>
+              <div className="p-grow"><h3>Wygląd</h3><div className="p-muted">Tryb ciemny w tym samym stylu</div></div>
+            </div>
+            <div className="p-seg">
+              {THEMES.map((t) => <button key={t.key} aria-pressed={theme === t.key} onClick={() => pickTheme(t.key)}>{t.label}</button>)}
+            </div>
+          </section>
 
-          <IonListHeader>Ostatnie alerty</IonListHeader>
-          {alerts.data?.length === 0 && <IonItem><IonLabel className="muted">Brak</IonLabel></IonItem>}
-          {alerts.data?.slice(0, 10).map((a) => (
-            <IonItem key={a.id}>
-              <IonLabel>
-                {a.kind === "presence" ? "Ktoś był w pokoju" : "Radar padł"}
-                <p>{new Date(a.created_at).toLocaleString("pl-PL")}{a.answer ? ` · ${a.answer === "me" ? "to ja" : "to nie ja"}` : ""}</p>
-              </IonLabel>
-            </IonItem>
-          ))}
+          <h2 style={{ margin: "6px 4px 0", fontSize: 17, fontWeight: 800 }}>Radar</h2>
+          <div className="p-grid2">
+            <div className="p-tile">
+              <div className="p-k">Ostatni sygnał</div>
+              <div className="p-v p-row" style={{ gap: 6 }}><span className="p-dot" style={{ background: r?.online ? "#16a34a" : "#dc2626" }} />{r ? formatAgo(r.last_seen_at) : "…"}</div>
+            </div>
+            <div className="p-tile">
+              <div className="p-k">Wi-Fi</div>
+              <div className="p-v">{r?.rssi_dbm != null ? `${r.rssi_dbm} dBm` : "?"}</div>
+            </div>
+            <div className="p-tile">
+              <div className="p-k">Firmware</div>
+              <div className="p-v">{r?.firmware ?? "?"}</div>
+            </div>
+            <div className="p-tile">
+              <div className="p-k">Od restartu</div>
+              <div className="p-v">{r?.uptime_s != null ? (r.uptime_s >= 5400 ? `${Math.round(r.uptime_s / 3600)} h` : `${Math.round(r.uptime_s / 60)} min`) : "?"}</div>
+            </div>
+          </div>
 
-          <IonListHeader>Aplikacja</IonListHeader>
-          <IonItem>
-            <IonLabel>Wersja</IonLabel>
-            <IonNote slot="end">{APP_VERSION}</IonNote>
-          </IonItem>
-          <IonItem button onClick={logout}>
-            <IonLabel color="danger">Zapomnij Kod dostępu</IonLabel>
-          </IonItem>
-        </IonList>
+          <section className="p-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div className="p-row" style={{ justifyContent: "space-between" }}>
+              <h3>Baza danych</h3>
+              <span className="p-muted">{st ? `${mb(st.db_bytes)} z 500 MB` : "…"}</span>
+            </div>
+            <div className="p-progress"><span style={{ width: `${Math.max(2, used * 100)}%`, background: used > 0.8 ? "#dc2626" : undefined }} /></div>
+            <div className="p-muted" style={{ fontSize: 13 }}>
+              {st ? `Historia ruchu ${mb(st.history_bytes)} · ${st.recordings} nagrań · ${st.batches} paczek · trzymamy 60 dni` : ""}
+            </div>
+          </section>
+
+          <h2 style={{ margin: "6px 4px 0", fontSize: 17, fontWeight: 800 }}>Ostatnie alerty</h2>
+          <div className="p-list">
+            {alerts.data?.length === 0 && <div className="p-card p-muted">Spokój, żadnych alertów.</div>}
+            {alerts.data?.slice(0, 6).map((a) => {
+              const presence = a.kind === "presence";
+              return (
+                <div key={a.id} className="p-list-item" style={{ cursor: "default" }}>
+                  <span className="p-badge-icon" style={{ width: 38, height: 38, borderRadius: 14, background: presence ? "var(--p-warm-bg)" : "var(--p-danger-bg)", color: presence ? "var(--p-warm)" : "var(--p-danger-btn)" }}>
+                    <Icon name={presence ? "alert" : "power"} size={18} />
+                  </span>
+                  <div className="p-grow">
+                    <div style={{ fontWeight: 800 }}>{presence ? "Ktoś był w pokoju" : "Radar padł"}</div>
+                    <div className="p-muted" style={{ fontSize: 13 }}>
+                      {new Date(a.created_at).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                      {a.answer ? ` · ${a.answer === "me" ? "to Ty" : "to nie Ty"}` : presence ? " · bez odpowiedzi" : ""}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <section className="p-card p-row">
+            <div className="p-grow"><h3>Pingu {APP_VERSION}</h3><div className="p-muted">Aktualizuje się sam w tle</div></div>
+            <button className="p-btn p-btn--sm p-btn--danger-soft" onClick={logout}>Zapomnij kod</button>
+          </section>
+        </div>
       </IonContent>
     </IonPage>
   );

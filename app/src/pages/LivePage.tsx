@@ -1,25 +1,9 @@
-import {
-  IonBadge,
-  IonButton,
-  IonCard,
-  IonCardContent,
-  IonChip,
-  IonContent,
-  IonHeader,
-  IonItem,
-  IonLabel,
-  IonPage,
-  IonText,
-  IonTitle,
-  IonToggle,
-  IonToolbar,
-  useIonViewDidEnter,
-  useIonViewDidLeave,
-} from "@ionic/react";
+import { IonContent, IonPage, useIonRouter, useIonViewDidEnter, useIonViewDidLeave } from "@ionic/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { inMask, poseFromHeading, toPlan, type Pose } from "@shared/geometry.ts";
+import { fitQuality, inMask, poseFromHeading, toPlan, type Pose } from "@shared/geometry.ts";
 import { PlanCanvas } from "../components/PlanCanvas";
+import { Icon, Mascot, Switch } from "../components/Ui";
 import { api } from "../lib/api";
 import { formatAgo, useOnline, usePlan, useSession } from "../lib/hooks";
 import { TrailKeeper, useLiveFrames, usePageVisible } from "../lib/live";
@@ -28,8 +12,18 @@ const RAW_POSE: Pose = poseFromHeading(0, 0, 0);
 const RAW_BOUNDS = { minX: -520, minY: -620, maxX: 520, maxY: 30 };
 const EMPTY_LAYOUT = { outline: [], furniture: [] };
 
+export function peopleHeadline(n: number): string {
+  if (n === 0) return "Nikogo nie ma";
+  if (n === 1) return "W pokoju jest 1 osoba";
+  if (n < 5) return `W pokoju są ${n} osoby`;
+  return `W pokoju jest ${n} osób`;
+}
+
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
+
 export default function LivePage() {
   const qc = useQueryClient();
+  const router = useIonRouter();
   const session = useSession();
   const plan = usePlan(session.data?.active_plan_id);
   const online = useOnline();
@@ -64,6 +58,10 @@ export default function LivePage() {
   }, [frame, now]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const s = session.data;
+  const radarOnline = !!s?.radar.online;
+  const live = status === "listening" && radarOnline;
+  const silentMin = s?.radar.last_seen_at ? Math.round((now - Date.parse(s.radar.last_seen_at)) / 60000) : null;
+
   const setAway = async (on: boolean) => {
     await api.updateSettings({ away_mode: on });
     qc.invalidateQueries({ queryKey: ["session"] });
@@ -74,53 +72,65 @@ export default function LivePage() {
     qc.invalidateQueries({ queryKey: ["session"] });
   };
 
+  const headline = !s ? "Łączę…" : !radarOnline ? "Radar nie odpowiada" : peopleHeadline(dots.length);
+  const mood = s?.pending_alert ? "alarm" : !radarOnline ? "sleep" : dots.length ? "calm" : "happy";
+
   return (
     <IonPage>
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>{plan.data?.name ?? "Na żywo"}</IonTitle>
-          {s && (
-            <IonChip slot="end" color={s.radar.online ? "success" : "danger"}>
-              {s.radar.online ? "Radar online" : "Radar offline"}
-            </IonChip>
-          )}
-        </IonToolbar>
-        {!online && (
-          <IonToolbar color="warning">
-            <IonText className="ion-padding-start">Brak połączenia z internetem</IonText>
-          </IonToolbar>
-        )}
-      </IonHeader>
       <IonContent>
-        <div className="page-column">
+        <div className="p-page">
+          {!online && (
+            <div className="p-banner"><Icon name="wifiOff" size={18} />Brak internetu: pokazuję ostatni zapisany plan</div>
+          )}
+          <header className="p-head">
+            <Mascot mood={mood} bg={radarOnline ? "#38bdf8" : "#cbd9e6"} />
+            <div className="p-grow">
+              <div className="p-over">{plan.data?.name ?? (s?.active_plan_id ? "…" : "Widok radaru")}</div>
+              <h1>{headline}</h1>
+            </div>
+            <button className="p-icon-btn" aria-label="Zmień plan" onClick={() => router.push("/plans")}><Icon name="down" /></button>
+          </header>
+
           {s?.pending_alert && (
-            <IonCard color="danger">
-              <IonCardContent>
-                <strong>Ktoś jest w pokoju</strong> ({formatAgo(s.pending_alert.created_at)}). Czy to Ty?
+            <section className="p-card p-card--warm" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className="p-row">
+                <span className="p-badge-icon" style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--p-warm-icon-bg)", color: "var(--p-warm-sub)" }}><Icon name="alert" size={18} /></span>
                 <div>
-                  <IonButton size="small" color="light" onClick={() => answer("me")}>To ja</IonButton>
-                  <IonButton size="small" fill="outline" color="light" onClick={() => answer("not_me")}>To nie ja</IonButton>
+                  <div style={{ fontWeight: 800, fontSize: 16, color: "var(--p-warm-ink)" }}>Ktoś wszedł, a Ciebie nie ma</div>
+                  <div style={{ fontSize: 13, color: "var(--p-warm-sub)" }}>{formatAgo(s.pending_alert.created_at)} · Tryb poza domem</div>
                 </div>
-              </IonCardContent>
-            </IonCard>
+              </div>
+              <div className="p-grid2">
+                <button className="p-btn p-btn--sm p-btn--warm" onClick={() => answer("me")}>To ja</button>
+                <button className="p-btn p-btn--sm" style={{ background: "var(--p-surface)", color: "var(--p-warm-sub)" }} onClick={() => answer("not_me")}>To nie ja</button>
+              </div>
+            </section>
           )}
-          {!s?.active_plan_id && (
-            <IonCard>
-              <IonCardContent>
-                Brak Aktywnego planu: pokazuję surowe dane radaru (radar na dole, patrzy w górę).
-                <IonButton size="small" fill="clear" routerLink="/plans">Wybierz plan</IonButton>
-              </IonCardContent>
-            </IonCard>
+
+          {s && !radarOnline && (
+            <section className="p-card p-card--danger p-row">
+              <span className="p-badge-icon" style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--p-danger-icon-bg)", color: "var(--p-danger-sub)" }}><Icon name="power" size={18} /></span>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 15 }}>{silentMin === null ? "Radar jeszcze się nie zgłosił" : `Brak sygnału od ${silentMin} min`}</div>
+                <div style={{ fontSize: 13, color: "var(--p-danger-sub)" }}>Sprawdź zasilanie i Wi-Fi radaru</div>
+              </div>
+            </section>
           )}
-          {s?.active_plan_id && rawMode && plan.data && (
-            <IonCard>
-              <IonCardContent>
-                Plan nie ma Kalibracji: pozycje są w układzie radaru, bez Maski.
-                <IonButton size="small" fill="clear" routerLink={`/plans/${plan.data.id}/calibrate`}>Kalibruj</IonButton>
-              </IonCardContent>
-            </IonCard>
+
+          {s && !s.active_plan_id && (
+            <section className="p-card p-row">
+              <div className="p-grow"><h3>Nie wybrano planu</h3><div className="p-muted">Widzisz surowy obraz radaru: radar na dole, patrzy w górę</div></div>
+              <button className="p-btn p-btn--sm" onClick={() => router.push("/plans")}>Wybierz</button>
+            </section>
           )}
-          <div className="canvas-card grow">
+          {s?.active_plan_id && plan.data && rawMode && (
+            <section className="p-card p-row">
+              <div className="p-grow"><h3>Ten plan nie ma kalibracji</h3><div className="p-muted">Widzisz surowy obraz radaru, bez ścian i bez odcinania duchów</div></div>
+              <button className="p-btn p-btn--sm" onClick={() => router.push(`/plans/${plan.data!.id}/calibrate`)}>Kalibruj</button>
+            </section>
+          )}
+
+          <div className="p-plan p-plan--grow">
             <PlanCanvas
               layout={rawMode ? EMPTY_LAYOUT : plan.data?.layout ?? EMPTY_LAYOUT}
               pose={pose ?? RAW_POSE}
@@ -128,21 +138,38 @@ export default function LivePage() {
               trails={trailLines}
               extraBounds={rawMode ? RAW_BOUNDS : undefined}
             />
+            <div style={{ position: "absolute", left: 14, top: 12 }}>
+              {live ? (
+                <span className="p-chip"><span className="p-dot" />na żywo{latencyMs !== null ? ` · ${latencyMs} ms` : ""}</span>
+              ) : (
+                <span className="p-chip p-chip--grey">{status === "starting" ? "łączenie…" : status === "error" ? "błąd podglądu" : "podgląd wstrzymany"}</span>
+              )}
+            </div>
           </div>
-          <IonItem>
-            <IonToggle checked={!!s?.away_mode} disabled={!s} onIonChange={(e) => setAway(e.detail.checked)}>
-              <IonLabel>
-                Tryb poza domem
-                <p>{s?.away_mode ? `od ${formatAgo(s.away_since)}` : "powiadomienie, gdy radar kogoś wykryje"}</p>
-              </IonLabel>
-            </IonToggle>
-          </IonItem>
-          <div className="toolbar-row muted">
-            <span>Podgląd: {status === "listening" ? "na żywo" : status === "starting" ? "łączenie…" : status === "error" ? "błąd" : "wstrzymany"}</span>
-            {latencyMs !== null && status === "listening" && <IonBadge color="medium">opóźnienie {latencyMs} ms</IonBadge>}
-            <span>Osoby: {dots.length}</span>
-            {s && <span>ostatni sygnał: {formatAgo(s.radar.last_seen_at)}</span>}
+
+          <div className="p-grid2">
+            <div className="p-tile">
+              <div className="p-k">Radar</div>
+              <div className="p-v p-row" style={{ gap: 6 }}><span className="p-dot" style={{ background: radarOnline ? "#16a34a" : "#dc2626" }} />{radarOnline ? "działa" : "nie odpowiada"}</div>
+              <div className="p-muted" style={{ fontSize: 12 }}>sygnał {formatAgo(s?.radar.last_seen_at ?? null)}</div>
+            </div>
+            <div className="p-tile">
+              <div className="p-k">Kalibracja</div>
+              <div className="p-v">{cal ? `${fitQuality(cal.rms_error_cm)} · ${Math.round(cal.rms_error_cm)} cm` : "brak"}</div>
+              <div className="p-muted" style={{ fontSize: 12 }}>{cal ? `${cal.points.length} pkt · ${formatAgo(cal.created_at)}` : "skalibruj plan"}</div>
+            </div>
           </div>
+
+          <section className={`p-card p-row ${s?.away_mode ? "p-card--dark" : ""}`}>
+            <Icon name="home" size={26} width={2} />
+            <div className="p-grow">
+              <div style={{ fontWeight: 800, fontSize: 16 }}>Nie ma mnie w domu</div>
+              <div style={{ fontSize: 13, color: s?.away_mode ? "var(--p-dark-card-sub)" : "var(--p-muted)" }}>
+                {s?.away_mode ? `Od ${s.away_since ? timeOf(s.away_since) : "teraz"}. Pingu zapinguje, gdy ktoś wejdzie` : "Włącz, a Pingu zapinguje, gdy ktoś wejdzie"}
+              </div>
+            </div>
+            <Switch checked={!!s?.away_mode} disabled={!s} label="Tryb poza domem" onChange={setAway} />
+          </section>
         </div>
       </IonContent>
     </IonPage>

@@ -1,41 +1,35 @@
-import {
-  IonBackButton,
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonInput,
-  IonPage,
-  IonSpinner,
-  IonTitle,
-  IonToolbar,
-  useIonToast,
-} from "@ionic/react";
+import { IonContent, IonPage, IonSpinner, useIonRouter, useIonToast } from "@ionic/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { arrowRedoOutline, arrowUndoOutline, expandOutline, refreshOutline, saveOutline, trashOutline } from "ionicons/icons";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import type { Furniture, Layout, Rect } from "@shared/geometry.ts";
 import { PlanCanvas, SNAP_CM } from "../components/PlanCanvas";
+import { Icon, Stepper } from "../components/Ui";
 import { api } from "../lib/api";
 import { usePlan } from "../lib/hooks";
 
-const PALETTE: { kind: string; label: string; w: number; h: number }[] = [
-  { kind: "room", label: "Pokój", w: 300, h: 300 },
-  { kind: "bed", label: "Łóżko", w: 140, h: 200 },
-  { kind: "desk", label: "Biurko", w: 120, h: 60 },
-  { kind: "wardrobe", label: "Szafa", w: 100, h: 60 },
-  { kind: "sofa", label: "Kanapa", w: 200, h: 90 },
-  { kind: "table", label: "Stół", w: 80, h: 80 },
-  { kind: "chair", label: "Krzesło", w: 45, h: 45 },
+const S = { fill: "none", stroke: "currentColor", strokeWidth: 2 } as const;
+const PALETTE: { kind: string; label: string; w: number; h: number; icon: ReactNode }[] = [
+  { kind: "room", label: "Pokój", w: 300, h: 300, icon: <rect x="3" y="4" width="18" height="16" rx="2" {...S} /> },
+  { kind: "bed", label: "Łóżko", w: 140, h: 200, icon: <><rect x="5" y="3" width="14" height="18" rx="2" {...S} /><rect x="7" y="5" width="10" height="4" rx="1" {...S} /></> },
+  { kind: "desk", label: "Biurko", w: 120, h: 60, icon: <><rect x="3" y="8" width="18" height="8" rx="1.5" {...S} /><circle cx="12" cy="19" r="1.6" {...S} /></> },
+  { kind: "wardrobe", label: "Szafa", w: 100, h: 60, icon: <><rect x="4" y="7" width="16" height="10" rx="1.5" {...S} /><path d="M12 7v10" {...S} /></> },
+  { kind: "sofa", label: "Kanapa", w: 200, h: 90, icon: <><rect x="3" y="9" width="18" height="8" rx="3" {...S} /><path d="M5 9V7h14v2" {...S} /></> },
+  { kind: "table", label: "Stół", w: 80, h: 80, icon: <circle cx="12" cy="12" r="7" {...S} /> },
+  { kind: "chair", label: "Krzesło", w: 45, h: 45, icon: <rect x="7" y="7" width="10" height="10" rx="2" {...S} /> },
 ];
 
 const roundSnap = (v: number) => Math.round(v / SNAP_CM) * SNAP_CM;
 
+const tile: React.CSSProperties = {
+  height: 64, borderRadius: 18, border: 0, background: "var(--p-surface)", color: "var(--p-ink)", font: "inherit",
+  fontSize: 12, fontWeight: 700, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, cursor: "pointer",
+};
+
 export default function PlanEditorPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
+  const router = useIonRouter();
   const plan = usePlan(id);
   const [toast] = useIonToast();
 
@@ -67,16 +61,14 @@ export default function PlanEditorPage() {
   if (!layout) {
     return (
       <IonPage>
-        <IonContent className="ion-padding ion-text-center">
-          <IonSpinner />
-        </IonContent>
+        <IonContent className="ion-padding ion-text-center"><IonSpinner /></IonContent>
       </IonPage>
     );
   }
 
   const all: (Rect | Furniture)[] = [...layout.outline, ...layout.furniture];
   const selected = all.find((r) => r.id === selectedId) ?? null;
-  const selectedIsFurniture = !!selected && layout.furniture.some((f) => f.id === selected.id);
+  const selectedFurniture = selected ? layout.furniture.find((f) => f.id === selected.id) ?? null : null;
 
   const add = (p: (typeof PALETTE)[number]) => {
     const anchor = layout.outline[0] ?? { x: 0, y: 0, w: 300, h: 300 };
@@ -126,118 +118,93 @@ export default function PlanEditorPage() {
     }
   };
 
-  const numField = (label: string, key: "x" | "y" | "w" | "h") => (
-    <IonInput
-      key={`${selected?.id}-${key}`}
-      label={label}
-      labelPlacement="stacked"
-      type="number"
-      fill="outline"
-      value={selected ? selected[key] : ""}
-      onIonChange={(e) => {
-        const v = Number(e.detail.value);
-        if (Number.isFinite(v)) patchSelected({ [key]: key === "w" || key === "h" ? Math.max(10, v) : v });
-      }}
-    />
-  );
+  const cal = plan.data?.calibration;
 
   return (
     <IonPage>
-      <IonHeader>
-        <IonToolbar>
-          <IonButtons slot="start">
-            <IonBackButton defaultHref="/plans" />
-          </IonButtons>
-          <IonTitle>
-            <IonInput value={name} aria-label="Nazwa planu" onIonInput={(e) => { setName(String(e.detail.value ?? "")); setDirty(true); }} />
-          </IonTitle>
-          <IonButtons slot="end">
-            <IonButton onClick={save} disabled={saving || !dirty}>
-              <IonIcon slot="icon-only" icon={saveOutline} />
-            </IonButton>
-          </IonButtons>
-        </IonToolbar>
-        <IonToolbar>
-          <div className="toolbar-row">
-            {PALETTE.map((p) => (
-              <IonButton key={p.kind} size="small" fill="outline" onClick={() => add(p)}>
-                {p.label}
-              </IonButton>
-            ))}
-          </div>
-        </IonToolbar>
-      </IonHeader>
       <IonContent>
-        <div className="page-column">
-          <div className="canvas-card grow">
+        <div className="p-page">
+          <header className="p-head" style={{ gap: 8 }}>
+            <button className="p-icon-btn" aria-label="Wstecz" onClick={() => router.push("/plans", "back")}><Icon name="back" size={22} /></button>
+            <input
+              aria-label="Nazwa planu"
+              value={name}
+              onChange={(e) => { setName(e.target.value); setDirty(true); }}
+              style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", font: "inherit", fontSize: 20, fontWeight: 800, color: "var(--p-ink)" }}
+            />
+            <button className="p-btn p-btn--sm" onClick={save} disabled={saving || !dirty}>Zapisz</button>
+          </header>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 }}>
+            {PALETTE.map((p) => (
+              <button key={p.kind} style={tile} onClick={() => add(p)}>
+                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style={{ color: "var(--p-primary)" }}>{p.icon}</svg>
+                {p.label}
+              </button>
+            ))}
+            <button
+              style={{ ...tile, background: "var(--p-primary-soft)", fontWeight: 800, opacity: dirty ? 0.5 : 1 }}
+              disabled={dirty}
+              title={dirty ? "Najpierw zapisz plan" : undefined}
+              onClick={() => router.push(`/plans/${id}/calibrate`)}
+            >
+              <Icon name="radar" size={24} width={2} />
+              Kalibruj
+            </button>
+          </div>
+
+          <div className="p-plan p-plan--grow" style={{ minHeight: 280 }}>
             <PlanCanvas
               layout={layout}
-              pose={plan.data?.calibration ? {
-                tx: plan.data.calibration.tx_cm,
-                ty: plan.data.calibration.ty_cm,
-                theta: plan.data.calibration.theta_rad,
-                mirrored: plan.data.calibration.mirrored,
-              } : null}
+              pose={cal ? { tx: cal.tx_cm, ty: cal.ty_cm, theta: cal.theta_rad, mirrored: cal.mirrored } : null}
               editable
               selectedId={selectedId}
               onSelect={setSelectedId}
               onLayoutChange={commit}
               viewKey={viewKey}
             />
+            <div style={{ position: "absolute", right: 10, top: 10, display: "flex", gap: 6 }}>
+              <button className="p-icon-btn" style={{ background: "var(--p-bg)" }} aria-label="Cofnij" disabled={index === 0} onClick={() => { setIndex(index - 1); setDirty(true); }}><Icon name="undo" size={18} /></button>
+              <button className="p-icon-btn" style={{ background: "var(--p-bg)" }} aria-label="Ponów" disabled={index >= history.length - 1} onClick={() => { setIndex(index + 1); setDirty(true); }}><Icon name="redo" size={18} /></button>
+              <button className="p-icon-btn" style={{ background: "var(--p-bg)" }} aria-label="Dopasuj widok" onClick={() => setViewKey((k) => k + 1)}><Icon name="fit" size={18} /></button>
+            </div>
           </div>
-          <div className="toolbar-row">
-            <IonButton size="small" fill="clear" disabled={index === 0} onClick={() => { setIndex(index - 1); setDirty(true); }}>
-              <IonIcon slot="icon-only" icon={arrowUndoOutline} />
-            </IonButton>
-            <IonButton size="small" fill="clear" disabled={index >= history.length - 1} onClick={() => { setIndex(index + 1); setDirty(true); }}>
-              <IonIcon slot="icon-only" icon={arrowRedoOutline} />
-            </IonButton>
-            <IonButton size="small" fill="clear" onClick={() => setViewKey((k) => k + 1)} aria-label="Dopasuj widok">
-              <IonIcon slot="icon-only" icon={expandOutline} />
-            </IonButton>
-            {selected && (
+
+          <section className="p-card" style={{ display: "flex", flexDirection: "column", gap: 12, borderRadius: 26 }}>
+            {selected ? (
               <>
-                <IonButton size="small" fill="clear" onClick={() => patchSelected({ rot: (selected.rot + 90) % 360 })} aria-label="Obróć o 90°">
-                  <IonIcon slot="icon-only" icon={refreshOutline} />
-                </IonButton>
-                <IonButton size="small" fill="clear" color="danger" onClick={removeSelected} aria-label="Usuń element">
-                  <IonIcon slot="icon-only" icon={trashOutline} />
-                </IonButton>
-              </>
-            )}
-            <span className="grow" />
-            <IonButton size="small" routerLink={`/plans/${id}/calibrate`} disabled={dirty}>
-              Kalibruj
-            </IonButton>
-          </div>
-          {selected ? (
-            <>
-              {selectedIsFurniture && (
-                <div className="toolbar-row">
-                  <IonInput
-                    key={`${selected.id}-label`}
-                    label="Nazwa"
-                    labelPlacement="stacked"
-                    fill="outline"
-                    value={(selected as Furniture).label}
-                    onIonChange={(e) => patchSelected({ label: String(e.detail.value ?? "") })}
-                  />
+                <div className="p-row">
+                  <div className="p-grow">
+                    {selectedFurniture ? (
+                      <input
+                        aria-label="Nazwa elementu"
+                        value={selectedFurniture.label}
+                        onChange={(e) => patchSelected({ label: e.target.value })}
+                        style={{ width: "100%", border: 0, background: "transparent", font: "inherit", fontSize: 18, fontWeight: 800, color: "var(--p-ink)", padding: 0 }}
+                      />
+                    ) : (
+                      <div style={{ fontSize: 18, fontWeight: 800 }}>Pokój</div>
+                    )}
+                    <div className="p-muted">przeciągnij albo ustaw wymiary · krok {SNAP_CM} cm</div>
+                  </div>
+                  <button className="p-icon-btn" style={{ background: "var(--p-bg)" }} aria-label="Obróć o 90°" onClick={() => patchSelected({ rot: (selected.rot + 90) % 360 })}><Icon name="rotate" /></button>
+                  <button className="p-icon-btn" style={{ background: "var(--p-danger-bg)", color: "var(--p-danger-btn)" }} aria-label="Usuń element" onClick={removeSelected}><Icon name="trash" /></button>
                 </div>
-              )}
-              <div className="num-grid">
-                {numField("X [cm]", "x")}
-                {numField("Y [cm]", "y")}
-                {numField("Szer. [cm]", "w")}
-                {numField("Dł. [cm]", "h")}
+                <div className="p-grid2">
+                  <Stepper label="szerokość" value={selected.w} min={10} onChange={(w) => patchSelected({ w })} />
+                  <Stepper label="długość" value={selected.h} min={10} onChange={(h) => patchSelected({ h })} />
+                  <Stepper label="od lewej" value={selected.x} min={-2000} onChange={(x) => patchSelected({ x })} />
+                  <Stepper label="od góry" value={selected.y} min={-2000} onChange={(y) => patchSelected({ y })} />
+                </div>
+              </>
+            ) : (
+              <div className="p-muted" style={{ fontSize: 14, lineHeight: 1.45 }}>
+                Stuknij kafelek, żeby dodać element, a potem stuknij go na planie, żeby zmienić rozmiar.
+                Pokój w kształcie L złożysz z dwóch „Pokojów”.
+                {dirty && <strong style={{ display: "block", color: "var(--p-warm-sub)", marginTop: 6 }}>Masz niezapisane zmiany.</strong>}
               </div>
-            </>
-          ) : (
-            <p className="muted ion-padding-horizontal">
-              Dodaj element z paska u góry. Stuknij element, żeby zmienić rozmiar uchwytami albo wpisać wymiary w cm (siatka {SNAP_CM} cm).
-              Pokój w kształcie L złożysz z dwóch prostokątów „Pokój”.
-            </p>
-          )}
-          {dirty && <p className="muted ion-padding-horizontal">Niezapisane zmiany: zapisz przed Kalibracją.</p>}
+            )}
+          </section>
         </div>
       </IonContent>
     </IonPage>

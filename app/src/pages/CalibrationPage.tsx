@@ -1,32 +1,11 @@
 // Kreator Kalibracji: 1) Radar na Planie, 2) Punkty kontrolne, 3) wynik i zapis.
-import {
-  IonBackButton,
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonNote,
-  IonPage,
-  IonProgressBar,
-  IonRange,
-  IonSegment,
-  IonSegmentButton,
-  IonSpinner,
-  IonTitle,
-  IonToolbar,
-  useIonRouter,
-  useIonToast,
-  useIonViewDidEnter,
-  useIonViewDidLeave,
-} from "@ionic/react";
+import { IonContent, IonPage, IonSpinner, useIonRouter, useIonToast, useIonViewDidEnter, useIonViewDidLeave } from "@ionic/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { fitPose, fitQuality, type Pose, toPlan } from "@shared/geometry.ts";
 import { PlanCanvas, type CanvasMarker } from "../components/PlanCanvas";
+import { Icon } from "../components/Ui";
 import { api } from "../lib/api";
 import { usePlan } from "../lib/hooks";
 import { useLiveFrames, usePageVisible } from "../lib/live";
@@ -178,26 +157,40 @@ export default function CalibrationPage() {
     })
     : [];
 
+  const steps: { key: typeof step; label: string; enabled: boolean }[] = [
+    { key: "radar", label: "1 · Radar", enabled: true },
+    { key: "points", label: "2 · Punkty", enabled: !!radarPos },
+    { key: "result", label: "3 · Wynik", enabled: !!radarPos && points.length > 0 },
+  ];
+  const order = ["radar", "points", "result"];
+  const quality = fit ? fitQuality(fit.rmsCm) : null;
+  const resultCard = quality === "dobra" ? "p-card--ok" : quality === "średnia" ? "" : "p-card--danger";
+
   return (
     <IonPage>
-      <IonHeader>
-        <IonToolbar>
-          <IonButtons slot="start">
-            <IonBackButton defaultHref={`/plans/${id}`} />
-          </IonButtons>
-          <IonTitle>Kalibracja: {plan.data.name}</IonTitle>
-        </IonToolbar>
-        <IonToolbar>
-          <IonSegment value={step} onIonChange={(e) => setStep(e.detail.value as typeof step)}>
-            <IonSegmentButton value="radar">1. Radar</IonSegmentButton>
-            <IonSegmentButton value="points" disabled={!radarPos}>2. Punkty</IonSegmentButton>
-            <IonSegmentButton value="result" disabled={!radarPos}>3. Wynik</IonSegmentButton>
-          </IonSegment>
-        </IonToolbar>
-      </IonHeader>
       <IonContent>
-        <div className="page-column">
-          <div className="canvas-card grow">
+        <div className="p-page">
+          <header className="p-head" style={{ gap: 8 }}>
+            <button className="p-icon-btn" aria-label="Wstecz" onClick={() => router.push(`/plans/${id}`, "back")}><Icon name="back" size={22} /></button>
+            <div className="p-grow">
+              <div className="p-over">{plan.data.name}</div>
+              <h1 style={{ fontSize: 22 }}>Kalibracja</h1>
+            </div>
+          </header>
+          <ol className="p-steps">
+            {steps.map((st) => (
+              <li
+                key={st.key}
+                className={st.key === step ? "on" : order.indexOf(st.key) < order.indexOf(step) ? "done" : ""}
+                style={{ cursor: st.enabled ? "pointer" : "default", opacity: st.enabled ? 1 : 0.5 }}
+                onClick={() => st.enabled && setStep(st.key)}
+              >
+                {st.label}
+              </li>
+            ))}
+          </ol>
+
+          <div className="p-plan p-plan--grow" style={{ minHeight: 260 }}>
             <PlanCanvas
               layout={plan.data.layout}
               pose={step === "radar" ? null : fit?.pose ?? null}
@@ -206,67 +199,85 @@ export default function CalibrationPage() {
               dots={dots}
               onTap={onTap}
             />
+            {step !== "radar" && (
+              <div style={{ position: "absolute", left: 14, top: 12 }}>
+                {status === "listening"
+                  ? <span className="p-chip"><span className="p-dot" />widzę cele: {frame?.c.length ?? 0}</span>
+                  : <span className="p-chip p-chip--grey">łączenie z radarem…</span>}
+              </div>
+            )}
           </div>
 
           {step === "radar" && (
-            <div className="ion-padding-horizontal">
-              <p className="muted">Stuknij na planie, gdzie stoi radar, i ustaw, w którą stronę patrzy (strzałka).</p>
-              <IonItem lines="none">
-                <IonLabel>Kierunek: {heading}°</IonLabel>
-                <IonButton size="small" fill="outline" onClick={() => setHeading((heading + 270) % 360)}>−90°</IonButton>
-                <IonButton size="small" fill="outline" onClick={() => setHeading((heading + 90) % 360)}>+90°</IonButton>
-              </IonItem>
-              <IonRange min={0} max={355} step={5} value={heading} onIonInput={(e) => setHeading(Number(e.detail.value))} />
-              <IonButton expand="block" disabled={!radarPos} onClick={() => setStep("points")}>Dalej</IonButton>
-            </div>
+            <section className="p-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div>
+                <h3>Gdzie stoi radar?</h3>
+                <div className="p-muted">Stuknij jego miejsce na planie i ustaw, w którą stronę patrzy.</div>
+              </div>
+              <div className="p-row">
+                <button className="p-icon-btn" style={{ background: "var(--p-bg)" }} aria-label="Obróć w lewo o 90°" onClick={() => setHeading((heading + 270) % 360)}><Icon name="undo" /></button>
+                <input
+                  type="range" min={0} max={355} step={5} value={heading}
+                  aria-label="Kierunek radaru"
+                  onChange={(e) => setHeading(Number(e.target.value))}
+                  style={{ flex: 1, accentColor: "var(--p-primary)" }}
+                />
+                <button className="p-icon-btn" style={{ background: "var(--p-bg)" }} aria-label="Obróć w prawo o 90°" onClick={() => setHeading((heading + 90) % 360)}><Icon name="redo" /></button>
+                <strong style={{ width: 44, textAlign: "right" }}>{heading}°</strong>
+              </div>
+              <button className="p-btn p-btn--block" disabled={!radarPos} onClick={() => setStep("points")}>Dalej</button>
+            </section>
           )}
 
           {step === "points" && (
-            <div className="ion-padding-horizontal">
-              <p className="muted">
-                Stań w miejscu w polu widzenia radaru, stuknij na planie, gdzie stoisz, i naciśnij „Zbieraj”.
-                Przez 3 s kołysz się lub dreptaj w miejscu (radar gubi osobę nieruchomą). Zrób 2-3 punkty daleko od siebie.
-              </p>
-              {collectStart !== null && <IonProgressBar value={progress} />}
-              <div className="toolbar-row">
-                <IonButton disabled={!pending || collectStart !== null || status !== "listening"} onClick={startCollect}>
-                  Zbieraj 3 s
-                </IonButton>
-                <IonButton fill="outline" disabled={points.length === 0} onClick={() => setStep("result")}>
-                  Wynik
-                </IonButton>
-                <IonNote>{status === "listening" ? `widzę Cele: ${frame?.c.length ?? 0}` : "łączenie z radarem…"}</IonNote>
+            <section className="p-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div>
+                <h3>{collectStart !== null ? "Kołysz się w miejscu…" : pending ? "Gotowe? Zbieraj" : `Punkt ${points.length + 1}: stuknij, gdzie stoisz`}</h3>
+                <div className="p-muted">
+                  Radar gubi osobę nieruchomą, więc przez 3 s dreptaj w miejscu. Zrób 2–3 punkty daleko od siebie.
+                </div>
               </div>
-              <IonList>
-                {points.map((p, i) => (
-                  <IonItem key={i}>
-                    <IonLabel>
-                      P{i + 1}: plan ({p.plan.x}, {p.plan.y}) cm · radar ({Math.round(p.radar.x)}, {Math.round(p.radar.y)}) mm
-                      {fit && <p>odchyłka {fit.residualsCm[i]?.toFixed(1)} cm</p>}
-                    </IonLabel>
-                    <IonButton slot="end" fill="clear" color="danger" onClick={() => setPoints(points.filter((_, j) => j !== i))}>
-                      Usuń
-                    </IonButton>
-                  </IonItem>
-                ))}
-              </IonList>
-            </div>
+              {collectStart !== null && <div className="p-progress"><span style={{ width: `${Math.round(progress * 100)}%` }} /></div>}
+              <div className="p-grid2">
+                <button className="p-btn" disabled={!pending || collectStart !== null || status !== "listening"} onClick={startCollect}>Zbieraj 3 s</button>
+                <button className="p-btn p-btn--soft" disabled={points.length === 0 || collectStart !== null} onClick={() => setStep("result")}>Wynik</button>
+              </div>
+              {points.length > 0 && (
+                <div className="p-list">
+                  {points.map((p, i) => (
+                    <div key={i} className="p-list-item" style={{ background: "var(--p-bg)" }}>
+                      <span className="p-badge-icon" style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--p-ok-bg)", color: "var(--p-ok-ink)", fontWeight: 800, fontSize: 13 }}>P{i + 1}</span>
+                      <div className="p-grow">
+                        <div style={{ fontWeight: 700 }}>({p.plan.x}, {p.plan.y}) cm na planie</div>
+                        <div className="p-muted" style={{ fontSize: 12 }}>
+                          {fit?.residualsCm[i] !== undefined ? `odchyłka ${fit.residualsCm[i].toFixed(0)} cm` : "zapisany"}
+                        </div>
+                      </div>
+                      <button className="p-icon-btn" style={{ background: "var(--p-danger-bg)", color: "var(--p-danger-btn)", width: 36, height: 36 }} aria-label={`Usuń punkt ${i + 1}`} onClick={() => setPoints(points.filter((_, j) => j !== i))}><Icon name="trash" size={18} /></button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           )}
 
           {step === "result" && fit && (
-            <div className="ion-padding-horizontal">
-              <h2>
-                Błąd: {fit.rmsCm.toFixed(1)} cm ({fitQuality(fit.rmsCm)})
-              </h2>
-              <p className="muted">
-                Kąt radaru: {((fit.pose.theta * 180) / Math.PI).toFixed(0)}°{fit.pose.mirrored ? ", oś X radaru odwrócona" : ""} ·
-                punktów: {points.length}. Kropki na planie pokazują, gdzie radar widzi Cele przy tym dopasowaniu; przejdź się po pokoju i sprawdź.
-              </p>
-              <div className="toolbar-row">
-                <IonButton onClick={save} disabled={saving}>Zapisz Kalibrację</IonButton>
-                <IonButton fill="outline" onClick={() => setStep("points")}>Dodaj punkt</IonButton>
+            <section className={`p-card ${resultCard}`} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div className="p-row">
+                <Icon name="radar" size={30} width={2} />
+                <div className="p-grow">
+                  <div style={{ fontSize: 20, fontWeight: 800 }}>Kalibracja {quality} · {fit.rmsCm.toFixed(0)} cm</div>
+                  <div style={{ fontSize: 13, opacity: 0.85 }}>
+                    kąt {((fit.pose.theta * 180) / Math.PI).toFixed(0)}°{fit.pose.mirrored ? " · oś X odwrócona" : ""} · {points.length} pkt
+                  </div>
+                </div>
               </div>
-            </div>
+              <div style={{ fontSize: 14, opacity: 0.9 }}>Przejdź się po pokoju: kropki na planie powinny iść za Tobą.</div>
+              <div className="p-grid2">
+                <button className="p-btn" onClick={save} disabled={saving}>Zapisz</button>
+                <button className="p-btn p-btn--soft" onClick={() => setStep("points")}>Dodaj punkt</button>
+              </div>
+            </section>
           )}
         </div>
       </IonContent>
