@@ -2,3 +2,4 @@ node_modules
 dist
 .env.local
 android/app/google-services.json
+apk/

@@ -138,24 +138,18 @@ Strona jest budowana na Twoim komputerze i wypychana na gałąź `gh-pages` (bez
 
 ### A10. Android (APK)
 
-```powershell
-cd app
-npm run build
-npx cap add android                       # tylko za pierwszym razem
-copy <pobrany>\google-services.json android\app\
-npx cap sync android
-npx cap open android
-```
-
-W Android Studio podłącz telefon (włączone **Debugowanie USB**) i kliknij **Run ▶**. Gotowy plik APK zbudujesz przez Build → **Build APK(s)**.
-
-W aplikacji: Ustawienia → Powiadomienia → **Włącz** i zgódź się na powiadomienia.
+1. Skopiuj `google-services.json` (z A7) do `app\android\app\`. Folder `android` powstanie przy pierwszym uruchomieniu skryptu; jeśli go jeszcze nie ma, uruchom skrypt raz, skopiuj plik i uruchom ponownie.
+2. Z głównego folderu repo:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\build-apk.ps1
+   ```
+   Skrypt sam znajdzie JDK i SDK z Android Studio, zbuduje aplikację i zostawi plik `app\apk\pingu-<wersja>.apk`. Z `-Release` od razu wrzuci go jako GitHub Release (wymaga `gh`), inaczej wrzuć plik ręcznie: GitHub → **Releases** → **Draft a new release**.
+3. Na telefonie otwórz Release w przeglądarce, pobierz APK i zainstaluj (Android zapyta o zgodę na instalację z przeglądarki).
+4. W aplikacji: Ustawienia → Powiadomienia → **Włącz**.
 
 ✅ **Działa, gdy** w Supabase w tabeli `push_tokens` pojawia się wiersz.
 
-**Ważne:** bez `google-services.json` w `android/app` nie włączaj powiadomień, bo aplikacja się wywali. Folder `android/` możesz zacommitować (`google-services.json` jest ignorowany).
-
-Każda zmiana w kodzie aplikacji: `npm run build` → `npx cap sync android` → Run.
+**Ważne:** bez `google-services.json` w `android\app` nie włączaj powiadomień, bo aplikacja się wywali. Nowa wersja: uruchom skrypt ponownie i zainstaluj APK na starą (dane zostają). APK w publicznym Release może pobrać każdy, ale bez Kodu dostępu nic nie zobaczy.
 
 ---
 
