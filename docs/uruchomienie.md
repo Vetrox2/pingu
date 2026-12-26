@@ -28,7 +28,14 @@ cd pingu
 powershell -ExecutionPolicy Bypass -File tools\gen-secrets.ps1
 ```
 
-Skrypt wypisze trzy linie: `ACCESS_CODE`, `RADAR_CODE`, `CRON_SECRET`. **Zapisz je w menedżerze haseł.** `ACCESS_CODE` to Twój Kod dostępu do aplikacji.
+Skrypt wypisze trzy linie: `ACCESS_CODE`, `RADAR_CODE`, `CRON_SECRET`. Zapisz je od razu w pliku, którego git nie śledzi:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\gen-secrets.ps1 | Out-File -Encoding ascii supabase\.env
+git check-ignore -v supabase\.env     # musi coś wypisać = plik jest ignorowany
+```
+
+`ACCESS_CODE` to Twój Kod dostępu do aplikacji; warto go mieć też w menedżerze haseł. Zgubione sekrety nie są problemem: wygenerujesz nowe, ustawisz je w Supabase (A5) i wgrasz `RADAR_CODE` do ESP.
 
 ### A2. Projekt Supabase
 
@@ -66,7 +73,7 @@ Jeśli `db push` zgłosi błąd rozszerzenia `pg_cron` albo `pg_net`: Database �
 ### A5. Sekrety i Edge Functions
 
 ```powershell
-npx supabase secrets set ACCESS_CODE=<twój> RADAR_CODE=<twój> CRON_SECRET=<twój>
+npx supabase secrets set --env-file supabase\.env
 npx supabase functions deploy
 ```
 
