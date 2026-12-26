@@ -80,6 +80,19 @@ docs/       instrukcja, plan, decyzje (adr/)
 
 **Jak uruchomić:** [docs/uruchomienie.md](docs/uruchomienie.md)
 
+## Skróty (z głównego folderu repo)
+
+| Polecenie | Co robi |
+|---|---|
+| `npm run dev` | aplikacja lokalnie na http://localhost:5173 |
+| `npm run web` | buduje i publikuje stronę na GitHub Pages (gałąź `gh-pages`) |
+| `npm run apk` | buduje APK do `app/apk/` |
+| `npm run release` | buduje APK i wrzuca go jako GitHub Release |
+| `npm run deploy` | `web` + `release` naraz |
+| `npm run functions` | wdraża Edge Functions |
+| `npm run db:push` | wgrywa nowe migracje bazy |
+| `npm run secrets:set` | wgrywa sekrety z `supabase/.env` |
+
 ## Dokumentacja
 
 - [Instrukcja uruchomienia](docs/uruchomienie.md)

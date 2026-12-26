@@ -11,7 +11,9 @@
     "android": "vite build && npx cap sync android && npx cap open android",
     "typecheck": "tsc --noEmit -p .",
     "preview": "vite preview",
-    "deploy:pages": "npm run build:pages && gh-pages -d dist --nojekyll"
+    "deploy:pages": "npm run build:pages && gh-pages -d dist --nojekyll",
+    "apk": "powershell -NoProfile -ExecutionPolicy Bypass -File ../tools/build-apk.ps1",
+    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File ../tools/build-apk.ps1 -Release"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",

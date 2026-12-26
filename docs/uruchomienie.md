@@ -2,7 +2,7 @@
 
 Kolejność: najpierw **część informatyczna** (Supabase, aplikacja w przeglądarce, Android), potem **część IoT** (radar, ESP32, kalibracja, testy na żywo). Każdy krok kończy się sprawdzeniem „✅ Działa, gdy…”. Nie idź dalej, dopóki ono nie przejdzie.
 
-Wszystkie polecenia są dla **PowerShella na Windowsie**, uruchamianego w folderze repo (np. `C:\dev\pingu`).
+Wszystkie polecenia są dla **PowerShella na Windowsie**, uruchamianego w folderze repo (np. `C:\dev\pingu`). Na co dzień wystarczą skróty npm z [README](../README.md#skróty-z-głównego-folderu-repo): `npm run web`, `npm run release`, `npm run functions`.
 
 ---
 
