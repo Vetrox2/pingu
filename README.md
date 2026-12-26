@@ -92,6 +92,7 @@ docs/       instrukcja, plan, decyzje (adr/)
 | `npm run functions` | wdraża Edge Functions |
 | `npm run db:push` | wgrywa nowe migracje bazy |
 | `npm run secrets:set` | wgrywa sekrety z `supabase/.env` |
+| `npm run test:alert` | test pusha bez radaru: włącza Tryb poza domem i udaje wejście do pokoju |
 
 ## Dokumentacja
 

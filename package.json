@@ -12,6 +12,7 @@
     "functions": "npx supabase functions deploy --project-ref buoprnbdxqbhqxmejjck",
     "secrets:set": "npx supabase secrets set --env-file supabase/.env --project-ref buoprnbdxqbhqxmejjck",
     "secrets:new": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/gen-secrets.ps1",
-    "test": "npm --prefix app test"
+    "test": "npm --prefix app test",
+    "test:alert": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/test-alert.ps1"
   }
 }
