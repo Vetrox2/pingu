@@ -19,9 +19,9 @@ import { useEffect, useState } from "react";
 import { Redirect, Route } from "react-router-dom";
 import { api, setAccessCode, setUnauthorizedHandler } from "./lib/api";
 import { configMissing } from "./lib/config";
-import { initPushListeners } from "./lib/push";
+import { enablePush, initPushListeners } from "./lib/push";
 import { applyNow, initUpdater, type PendingUpdate } from "./lib/updater";
-import { clearAccessCode, loadAccessCode } from "./lib/storage";
+import { clearAccessCode, loadAccessCode, setFlag } from "./lib/storage";
 import AccessPage from "./pages/AccessPage";
 import CalibrationPage from "./pages/CalibrationPage";
 import HistoryPage from "./pages/HistoryPage";
@@ -42,7 +42,12 @@ const basename = import.meta.env.BASE_URL.replace(/\/$/, "");
 function AlertHost() {
   const [alert, setAlert] = useState<{ id: number; kind: string } | null>(null);
   useEffect(() => {
-    initPushListeners((a) => setAlert(a));
+    // słuchacze najpierw (stuknięcie w powiadomienie przy zimnym starcie), potem zgoda i rejestracja:
+    // przy pierwszym uruchomieniu Android pokaże pytanie, później tylko odświeża token FCM
+    initPushListeners((a) => setAlert(a))
+      .then(() => enablePush())
+      .then((ok) => setFlag("push", ok))
+      .catch((e) => console.error("push:", e));
   }, []);
   const answer = (a: "me" | "not_me") => {
     if (!alert) return;

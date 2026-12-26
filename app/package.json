@@ -14,7 +14,8 @@
     "deploy:pages": "npm run build:pages && gh-pages -d dist --nojekyll",
     "apk": "powershell -NoProfile -ExecutionPolicy Bypass -File ../tools/build-apk.ps1",
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File ../tools/release.ps1 -Apk",
-    "update": "powershell -NoProfile -ExecutionPolicy Bypass -File ../tools/release.ps1"
+    "update": "powershell -NoProfile -ExecutionPolicy Bypass -File ../tools/release.ps1",
+    "icons": "capacitor-assets generate --android --iconBackgroundColor #0f766e --iconBackgroundColorDark #042f2e --splashBackgroundColor #0f766e --splashBackgroundColorDark #042f2e"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
@@ -36,6 +37,7 @@
     "react-router-dom": "^5.3.4"
   },
   "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^7.6.11",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",

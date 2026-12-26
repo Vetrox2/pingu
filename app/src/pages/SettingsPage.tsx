@@ -78,7 +78,7 @@ export default function SettingsPage() {
           <IonItem>
             <IonLabel>
               Push na tym telefonie
-              <p>{pushSupported() ? (pushOn ? "włączone" : "wyłączone") : "dostępne tylko w aplikacji Android"}</p>
+              <p>{pushSupported() ? (pushOn ? "włączone" : "wyłączone: jeśli przycisk nie pyta o zgodę, włącz powiadomienia dla Pingu w ustawieniach Androida") : "dostępne tylko w aplikacji Android"}</p>
             </IonLabel>
             {pushSupported() && (
               <IonButton slot="end" onClick={turnOnPush}>
