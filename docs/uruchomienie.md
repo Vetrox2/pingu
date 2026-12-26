@@ -32,7 +32,10 @@ Skrypt wypisze trzy linie: `ACCESS_CODE`, `RADAR_CODE`, `CRON_SECRET`. **Zapisz 
 
 ### A2. Projekt Supabase
 
-1. supabase.com → **New project**, region **Central EU (Frankfurt)**, zapisz hasło bazy.
+1. supabase.com → **New project**, region **Central EU (Frankfurt)**, zapisz hasło bazy. W sekcji **Data access**:
+   - **Enable Data API**: ✅ zostaw włączone (Edge Functions czytają bazę przez Data API),
+   - **Grant API access to new tables automatically**: ⬜ wyłączone (migracja sama nadaje uprawnienia tylko `service_role`, więc klucz publishable nie widzi tabel w ogóle),
+   - **Enable RLS on new tables automatically**: ✅ włącz (dodatkowe zabezpieczenie; migracja i tak włącza RLS).
 2. Z panelu skopiuj (Project Settings → **API Keys** / **Data API**):
    - **Project URL**: `https://<ref>.supabase.co` (`<ref>` to identyfikator projektu),
    - klucz **publishable**: `sb_publishable_…`.

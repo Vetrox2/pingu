@@ -132,6 +132,15 @@ $$;
 revoke execute on function public.heatmap(uuid, timestamptz, timestamptz, int) from public, anon, authenticated;
 revoke execute on function public.db_stats() from public, anon, authenticated;
 
+-- Jawne uprawnienia tylko dla service_role (Edge Functions). Potrzebne, gdy projekt ma wyłączone
+-- „Grant API access to new tables automatically” (domyślnie od 30.05.2026); przy włączonym nic nie psują.
+-- anon i authenticated celowo nie dostają nic: tabele są dla nich niewidoczne w Data API.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+grant execute on function public.heatmap(uuid, timestamptz, timestamptz, int) to service_role;
+grant execute on function public.db_stats() to service_role;
+
 -- retencja Historii ruchu: 60 dni
 select cron.schedule('pingu-retention', '17 3 * * *', $$
   delete from public.recordings where ended_at < now() - interval '60 days';
