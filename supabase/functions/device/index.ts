@@ -3,7 +3,7 @@
 //   POST /device/heartbeat  Sygnał życia (co 5 min)
 // Odpowiedź zawsze zawiera aktualną Sesję podglądu, żeby ESP wiedział, czy nadawać na żywo.
 import { corsHeaders, errorResponse, hasSecret, json, routeParts } from "../_shared/http.ts";
-import { currentLiveSession, db, must, rows } from "../_shared/db.ts";
+import { currentLiveSession, db, must, rows, countCall } from "../_shared/db.ts";
 import {
   hasPresence,
   parseBatch,
@@ -132,6 +132,7 @@ async function handleHeartbeat(req: Request): Promise<Response> {
 }
 
 Deno.serve(async (req) => {
+  countCall("device");
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (!hasSecret(req, "x-radar-code", "RADAR_CODE")) return errorResponse(401, "zły Kod radaru");
   const [route] = routeParts(req, "device");

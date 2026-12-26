@@ -82,7 +82,10 @@ export const api = {
   diagnostics: () =>
     call<{
       radar: Session["radar"];
-      stats: { db_bytes: number; history_bytes: number; recordings: number; batches: number };
+      stats: {
+        db_bytes: number; history_bytes: number; recordings: number; batches: number;
+        calls_month?: number; calls_today?: number; calls_by_fn?: Record<string, number>;
+      };
       server_time_ms: number;
     }>("GET", "diagnostics"),
 };

@@ -1,12 +1,13 @@
 // Wywoływana przez pg_cron co 5 min (supabase/sql/cron-check.sql).
 // Brak Sygnału życia przez 10 min (2 brakujące) = jedno powiadomienie „Radar padł”.
 import { corsHeaders, errorResponse, hasSecret, json } from "../_shared/http.ts";
-import { db, must } from "../_shared/db.ts";
+import { db, must, countCall } from "../_shared/db.ts";
 import { sendPush } from "../_shared/fcm.ts";
 
 const OFFLINE_AFTER_MS = 10 * 60_000;
 
 Deno.serve(async (req) => {
+  countCall("cron-check");
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (!hasSecret(req, "x-cron-secret", "CRON_SECRET")) return errorResponse(401, "zły sekret");
   try {

@@ -1,6 +1,6 @@
 // Edge Function dla aplikacji (nagłówek x-access-code). Lista endpointów: docs/plan.md, sekcja 3.
 import { corsHeaders, errorResponse, hasSecret, json, routeParts } from "../_shared/http.ts";
-import { currentLiveSession, db, must, rows } from "../_shared/db.ts";
+import { currentLiveSession, db, must, rows, countCall } from "../_shared/db.ts";
 import type { Layout } from "../_shared/geometry.ts";
 
 const LIVE_TTL_MS = 60_000;
@@ -265,6 +265,7 @@ async function route(req: Request): Promise<unknown> {
 }
 
 Deno.serve(async (req) => {
+  countCall("app");
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (!hasSecret(req, "x-access-code", "ACCESS_CODE")) return errorResponse(401, "zły Kod dostępu");
   try {

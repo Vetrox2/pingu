@@ -11,6 +11,9 @@ import { getThemeMode, setThemeMode, type ThemeMode } from "../lib/theme";
 
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(0)} MB`;
 const DB_LIMIT = 500 * 1024 * 1024;
+const CALLS_LIMIT = 500_000; // darmowy plan Supabase: wywołań Edge Functions na miesiąc
+const num = (n: number) => n.toLocaleString("pl-PL");
+const FN_LABEL: Record<string, string> = { device: "radar", app: "aplikacja", "cron-check": "cron" };
 const THEMES: { key: ThemeMode; label: string }[] = [
   { key: "system", label: "Jak system" },
   { key: "light", label: "Jasny" },
@@ -62,6 +65,9 @@ export default function SettingsPage() {
   const r = diag.data?.radar;
   const st = diag.data?.stats;
   const used = st ? Math.min(1, st.db_bytes / DB_LIMIT) : 0;
+  const calls = st?.calls_month;
+  const callsUsed = calls != null ? Math.min(1, calls / CALLS_LIMIT) : 0;
+  const byFn = Object.entries(st?.calls_by_fn ?? {}).sort((a, b) => b[1] - a[1]);
 
   return (
     <IonPage>
@@ -120,6 +126,16 @@ export default function SettingsPage() {
             <div className="p-progress"><span style={{ width: `${Math.max(2, used * 100)}%`, background: used > 0.8 ? "#dc2626" : undefined }} /></div>
             <div className="p-muted" style={{ fontSize: 13 }}>
               {st ? `Historia ruchu ${mb(st.history_bytes)} · ${st.recordings} nagrań · ${st.batches} paczek · trzymamy 60 dni` : ""}
+            </div>
+            <div className="p-row" style={{ justifyContent: "space-between", marginTop: 6 }}>
+              <h3>Wywołania funkcji</h3>
+              <span className="p-muted">{calls != null ? `${num(calls)} z 500 tys.` : st ? "brak licznika" : "…"}</span>
+            </div>
+            <div className="p-progress"><span style={{ width: `${Math.max(2, callsUsed * 100)}%`, background: callsUsed > 0.8 ? "#dc2626" : "var(--p-sky)" }} /></div>
+            <div className="p-muted" style={{ fontSize: 13 }}>
+              {calls != null
+                ? `W tym miesiącu · dziś ${num(st?.calls_today ?? 0)}${byFn.length ? " · " + byFn.map(([fn, n]) => `${FN_LABEL[fn] ?? fn} ${num(n)}`).join(" · ") : ""}`
+                : st ? "Wgraj nową migrację i funkcje, żeby zacząć liczyć" : ""}
             </div>
           </section>
 

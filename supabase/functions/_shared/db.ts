@@ -32,3 +32,20 @@ export async function currentLiveSession() {
   );
   return found[0] ?? null;
 }
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+
+/**
+ * Liczy wywołanie funkcji w tabeli fn_calls (do paska w Ustawieniach).
+ * Nie blokuje odpowiedzi i nigdy nie rzuca: licznik nie może zepsuć właściwego żądania.
+ */
+export function countCall(fn: string): void {
+  try {
+    const p = Promise.resolve(db().rpc("count_call", { p_fn: fn }))
+      .then((r) => { if (r.error) console.error("count_call:", r.error.message); })
+      .catch((e) => console.error("count_call:", e));
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(p);
+  } catch (e) {
+    console.error("count_call:", e);
+  }
+}
