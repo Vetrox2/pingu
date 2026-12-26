@@ -9,3 +9,11 @@ firmware/test/build/
 node_modules/
 dist/
 .DS_Store
+
+# Supabase CLI: lokalny cache (project-ref, wersje usług)
+supabase/.temp/
+
+# Android: ustawienia IDE i ścieżki lokalne (projekt android/ commitujemy)
+app/android/.idea/
+app/android/local.properties
+app/android/app/google-services.json
