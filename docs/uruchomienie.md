@@ -61,20 +61,20 @@ To sprawdza założenie, na którym stoi Podgląd na żywo. Instrukcja jest w [t
 ```powershell
 npx supabase login
 npx supabase link --project-ref <ref>
-npx supabase db push
+npx supabase db push --remote
 ```
 
 `db push` uruchamia migrację z `supabase/migrations/`: tworzy tabele, włącza RLS, funkcje mapy cieplnej i sprzątanie po 60 dniach.
 
 ✅ **Działa, gdy** w panelu **Table Editor** widzisz tabele `plans`, `recordings`, `motion_batches`, `settings` itd., a każda ma plakietkę **RLS enabled**.
 
-Jeśli `db push` zgłosi błąd rozszerzenia `pg_cron` albo `pg_net`: Database → **Extensions**, włącz oba i powtórz `db push`.
+Nowsze CLI bez `--remote` próbuje lokalnej bazy w Dockerze (błąd `127.0.0.1:54322`). Jeśli `db push` zgłosi błąd rozszerzenia `pg_cron` albo `pg_net`: Database → **Extensions**, włącz oba i powtórz `db push`.
 
 ### A5. Sekrety i Edge Functions
 
 ```powershell
-npx supabase secrets set --env-file supabase\.env
-npx supabase functions deploy
+npx supabase secrets set --env-file supabase\.env --project-ref <ref>
+npx supabase functions deploy --project-ref <ref>
 ```
 
 `functions deploy` wdraża trzy funkcje: `device`, `app`, `cron-check`. `supabase/config.toml` wyłącza w nich weryfikację JWT, bo same sprawdzają kody.
@@ -93,7 +93,7 @@ Invoke-RestMethod "$base/app/session" -Headers @{ "x-access-code" = "zly" }   # 
 
 ### A6. Powiadomienie „Radar padł” (pg_cron)
 
-Otwórz `supabase/sql/cron-check.sql`, podmień dwie wartości (URL projektu i `CRON_SECRET`), wklej całość do **SQL Editor** i uruchom.
+Otwórz `supabase/sql/cron-check.sql`, podmień dwie wartości (URL projektu i `CRON_SECRET`), wklej całość do **SQL Editor** i uruchom. Potem cofnij zmiany w pliku (`git checkout supabase/sql/cron-check.sql`), żeby sekret nie trafił do repo.
 
 ✅ **Działa, gdy** w Integrations → **Cron** widzisz zadania `pingu-retention` i `pingu-radar-offline-check`, a historia uruchomień drugiego pokazuje sukces co 5 min.
 
