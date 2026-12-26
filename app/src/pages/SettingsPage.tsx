@@ -8,6 +8,7 @@ import { formatAgo } from "../lib/hooks";
 import { enablePush, pushSupported } from "../lib/push";
 import { clearAccessCode, getFlag, setFlag } from "../lib/storage";
 import { getThemeMode, setThemeMode, type ThemeMode } from "../lib/theme";
+import { checkNow, getUpdateStatus, onUpdateStatus, type UpdateStatus } from "../lib/updater";
 
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(0)} MB`;
 const DB_LIMIT = 500 * 1024 * 1024;
@@ -25,6 +26,8 @@ export default function SettingsPage() {
   const [toast] = useIonToast();
   const [pushOn, setPushOn] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode);
+  const [upd, setUpd] = useState<UpdateStatus | null>(getUpdateStatus);
+  useEffect(() => onUpdateStatus(setUpd) as () => void, []);
   const diag = useQuery({ queryKey: ["diagnostics"], queryFn: api.diagnostics, refetchInterval: 30_000 });
   const alerts = useQuery({ queryKey: ["alerts"], queryFn: () => api.alerts() });
 
@@ -161,9 +164,19 @@ export default function SettingsPage() {
             })}
           </div>
 
-          <section className="p-card p-row">
-            <div className="p-grow"><h3>Pingu {APP_VERSION}</h3><div className="p-muted">Aktualizuje się sam w tle</div></div>
-            <button className="p-btn p-btn--sm p-btn--danger-soft" onClick={logout}>Zapomnij kod</button>
+          <section className="p-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="p-row">
+              <div className="p-grow">
+                <h3>Pingu {APP_VERSION}</h3>
+                <div className="p-muted" style={{ color: upd?.error ? "var(--p-danger-sub)" : undefined }}>
+                  {upd ? `Aktualizacja: ${upd.text} · ${new Date(upd.at).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })}` : "Aktualizuje się sam w tle"}
+                </div>
+              </div>
+            </div>
+            <div className="p-grid2">
+              <button className="p-btn p-btn--sm p-btn--soft" onClick={() => checkNow()}>Sprawdź aktualizację</button>
+              <button className="p-btn p-btn--sm p-btn--danger-soft" onClick={logout}>Zapomnij kod</button>
+            </div>
           </section>
         </div>
       </IonContent>

@@ -17,33 +17,68 @@ export interface PendingUpdate {
 
 let lastCheck = 0;
 let busy = false;
+let readyHandler: ((u: PendingUpdate) => void) | null = null;
 
-async function check(onReady: (u: PendingUpdate) => void) {
-  if (busy || Date.now() - lastCheck < CHECK_EVERY_MS) return;
+/** Co wyszło z ostatniego sprawdzenia: widać w Ustawieniach, bo telefonu nie podejrzymy bez kabla. */
+export interface UpdateStatus {
+  at: number;
+  text: string;
+  error?: boolean;
+}
+let status: UpdateStatus | null = null;
+const listeners = new Set<(s: UpdateStatus) => void>();
+function report(text: string, error = false) {
+  status = { at: Date.now(), text, error };
+  listeners.forEach((l) => l(status!));
+  if (error) console.warn("aktualizacja:", text);
+}
+export const getUpdateStatus = () => status;
+export function onUpdateStatus(fn: (s: UpdateStatus) => void) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+async function check(force = false) {
+  if (busy || (!force && Date.now() - lastCheck < CHECK_EVERY_MS)) return;
   busy = true;
   lastCheck = Date.now();
+  report("sprawdzam…");
   try {
     const res = await fetch(RELEASES_URL, { headers: { Accept: "application/vnd.github+json" } });
-    if (!res.ok) return;
+    if (!res.ok) return report(`GitHub odpowiedział ${res.status}`, true);
     const latest = pickWebBundle(await res.json());
-    if (!latest || !isNewer(latest.version, APP_VERSION)) return;
+    if (!latest) return report("brak paczki pingu-web w wydaniach", true);
+    if (!isNewer(latest.version, APP_VERSION)) return report(`masz najnowszą (${APP_VERSION})`);
+    report(`pobieram ${latest.version}…`);
     const bundle = await CapacitorUpdater.download({ url: latest.url, version: latest.version });
     await CapacitorUpdater.next({ id: bundle.id }); // zadziała przy następnym schowaniu aplikacji
-    onReady({ id: bundle.id, version: latest.version });
+    report(`pobrano ${latest.version}, włączy się po ponownym otwarciu`);
+    readyHandler?.({ id: bundle.id, version: latest.version });
   } catch (e) {
-    console.warn("aktualizacja:", e);
+    report(`błąd: ${(e as Error)?.message ?? String(e)}`, true);
   } finally {
     busy = false;
   }
 }
 
+/** Ręczne sprawdzenie z Ustawień, bez czekania na odstęp. */
+export function checkNow() {
+  if (!Capacitor.isNativePlatform()) return report("aktualizacje w tle działają tylko w aplikacji na Androida");
+  return check(true);
+}
+
 /** Wołać raz przy starcie. Potwierdza, że bieżąca paczka działa (inaczej wtyczka wróci do poprzedniej). */
 export async function initUpdater(onReady: (u: PendingUpdate) => void) {
   if (!Capacitor.isNativePlatform()) return;
-  await CapacitorUpdater.notifyAppReady();
-  check(onReady);
+  readyHandler = onReady;
+  try {
+    await CapacitorUpdater.notifyAppReady();
+  } catch (e) {
+    report(`notifyAppReady: ${(e as Error)?.message ?? String(e)}`, true);
+  }
+  check(true);
   App.addListener("appStateChange", (s) => {
-    if (s.isActive) check(onReady);
+    if (s.isActive) check();
   });
 }
 
