@@ -3,10 +3,8 @@ name: app-pages
 # Buduje aplikację i publikuje ją na GitHub Pages: https://vetrox2.github.io/pingu/
 # Wymaga zmiennych repo (Settings -> Secrets and variables -> Actions -> Variables):
 #   VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
+# Uruchamiany tylko ręcznie. Domyślnie strona idzie z gałęzi gh-pages: w app/ `npm run deploy:pages`.
 on:
-  push:
-    branches: [main]
-    paths: ["app/**", "supabase/functions/_shared/geometry.ts", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

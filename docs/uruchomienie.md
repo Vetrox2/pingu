@@ -123,11 +123,18 @@ Na start utwórz plan: **Plany → +**, nazwij go, rozmiary pokoju wpisz w panel
 
 ### A9. GitHub Pages
 
-1. Repo na GitHubie → Settings → **Pages** → Source: **GitHub Actions**.
-2. Settings → Secrets and variables → Actions → zakładka **Variables** → dodaj `VITE_SUPABASE_URL` i `VITE_SUPABASE_PUBLISHABLE_KEY`. To nie są sekrety, i tak trafiają do JS.
-3. Actions → **app-pages** → **Run workflow**.
+Strona jest budowana na Twoim komputerze i wypychana na gałąź `gh-pages` (bez GitHub Actions).
 
-✅ **Działa, gdy** https://vetrox2.github.io/pingu/ pokazuje ekran Kodu dostępu, a odświeżenie strony na `/pingu/plans` nie daje 404.
+1. Repo na GitHubie → Settings → **Pages** → Source: **Deploy from a branch**, gałąź **gh-pages**, folder **/ (root)**. Gałąź pojawi się po pierwszym wdrożeniu (punkt 2), więc wróć tu po nim.
+2. W folderze `app` (wartości bierze z `app\.env.local`):
+   ```powershell
+   npm run deploy:pages
+   ```
+3. Każda zmiana w aplikacji: znowu `npm run deploy:pages`.
+
+✅ **Działa, gdy** po 1-2 min https://vetrox2.github.io/pingu/ pokazuje ekran Kodu dostępu, a odświeżenie strony na `/pingu/plans` nie daje 404.
+
+(Alternatywa, gdy GitHub Actions działa na koncie: Source „GitHub Actions”, zmienne repo `VITE_SUPABASE_URL` i `VITE_SUPABASE_PUBLISHABLE_KEY`, ręczne uruchomienie workflow **app-pages**.)
 
 ### A10. Android (APK)
 
