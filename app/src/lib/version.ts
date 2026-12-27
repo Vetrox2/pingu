@@ -15,18 +15,22 @@ export function isNewer(a: string, b: string): boolean {
 interface GhRelease {
   tag_name: string;
   draft: boolean;
-  assets: { name: string; browser_download_url: string }[];
+  assets: { name: string; browser_download_url: string; digest?: string | null }[];
 }
 
 const WEB_BUNDLE = /^pingu-web-(\d+\.\d+\.\d+)\.zip$/;
 
-/** Najnowsza (pierwsza na liście GitHuba) opublikowana paczka interfejsu `pingu-web-X.Y.Z.zip`. */
-export function pickWebBundle(releases: unknown[]): { version: string; url: string } | null {
+/**
+ * Najnowsza (pierwsza na liście GitHuba) opublikowana paczka interfejsu `pingu-web-X.Y.Z.zip`
+ * razem z jej SHA-256, które GitHub liczy sam (`digest`). Wtyczka aktualizacji bez sumy nie pobiera.
+ */
+export function pickWebBundle(releases: unknown[]): { version: string; url: string; checksum: string } | null {
   for (const r of releases as GhRelease[]) {
     if (r.draft) continue;
     for (const a of r.assets ?? []) {
       const m = WEB_BUNDLE.exec(a.name);
-      if (m) return { version: m[1], url: a.browser_download_url };
+      const sha = /^sha256:([0-9a-f]+)$/i.exec(a.digest ?? "");
+      if (m && sha) return { version: m[1], url: a.browser_download_url, checksum: sha[1].toLowerCase() };
     }
   }
   return null;

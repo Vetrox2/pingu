@@ -50,7 +50,7 @@ async function check(force = false) {
     if (!latest) return report("brak paczki pingu-web w wydaniach", true);
     if (!isNewer(latest.version, APP_VERSION)) return report(`masz najnowszą (${APP_VERSION})`);
     report(`pobieram ${latest.version}…`);
-    const bundle = await CapacitorUpdater.download({ url: latest.url, version: latest.version });
+    const bundle = await CapacitorUpdater.download({ url: latest.url, version: latest.version, checksum: latest.checksum });
     await CapacitorUpdater.next({ id: bundle.id }); // zadziała przy następnym schowaniu aplikacji
     report(`pobrano ${latest.version}, włączy się po ponownym otwarciu`);
     readyHandler?.({ id: bundle.id, version: latest.version });
