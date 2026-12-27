@@ -41,7 +41,8 @@ export default function LivePage() {
   }, []);
 
   const cal = plan.data?.calibration ?? null;
-  const pose: Pose | null = cal ? { tx: cal.tx_cm, ty: cal.ty_cm, theta: cal.theta_rad, mirrored: cal.mirrored } : null;
+  const [forceRaw, setForceRaw] = useState(false);
+  const pose: Pose | null = cal && !forceRaw ? { tx: cal.tx_cm, ty: cal.ty_cm, theta: cal.theta_rad, mirrored: cal.mirrored } : null;
   const rawMode = !pose;
 
   const trails = useRef(new TrailKeeper());
@@ -56,7 +57,7 @@ export default function LivePage() {
       })
       .filter((q) => rawMode || inMask(outline, q.x, q.y));
     return { dots: pts, trailLines: trails.current.update(pts) };
-  }, [frame, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [frame, now, forceRaw]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const smoothDots = useTweenedDots(dots);
   const s = session.data;
@@ -125,7 +126,7 @@ export default function LivePage() {
               <button className="p-btn p-btn--sm" onClick={() => router.push("/plans")}>Wybierz</button>
             </section>
           )}
-          {s?.active_plan_id && plan.data && rawMode && (
+          {s?.active_plan_id && plan.data && rawMode && !cal && (
             <section className="p-card p-row">
               <div className="p-grow"><h3>Ten plan nie ma kalibracji</h3><div className="p-muted">Widzisz surowy obraz radaru, bez ścian i bez odcinania duchów</div></div>
               <button className="p-btn p-btn--sm" onClick={() => router.push(`/plans/${plan.data!.id}/calibrate`)}>Kalibruj</button>
@@ -140,6 +141,16 @@ export default function LivePage() {
               trails={trailLines}
               extraBounds={rawMode ? RAW_BOUNDS : undefined}
             />
+            {cal && (
+              <button
+                className={`p-chip ${forceRaw ? "p-chip--warm" : "p-chip--grey"}`}
+                style={{ position: "absolute", right: 12, top: 10, border: 0, font: "inherit", fontWeight: 800, cursor: "pointer" }}
+                aria-pressed={forceRaw}
+                onClick={() => setForceRaw(!forceRaw)}
+              >
+                {forceRaw ? "surowy: radar na dole" : "pokaż surowy"}
+              </button>
+            )}
             <div style={{ position: "absolute", left: 14, top: 12 }}>
               {live ? (
                 <span className="p-chip"><span className="p-dot" />na żywo{latencyMs !== null ? ` · ${latencyMs} ms` : ""}</span>
