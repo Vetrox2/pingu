@@ -82,3 +82,26 @@ TEST(recovers_after_bad_tail) {
   CHECK_EQ(feedAll(p, bytes), 1);
   CHECK_EQ(p.frame().targets[0].x_mm, -782);
 }
+
+TEST(twos_complement_clone_negative_x) {
+  // Niektóre płytki (klony LD2450) wysyłają zwykły kod U2 zamiast „bit 15 = znak plus”.
+  // Rozpoznajemy to po y: odległość jest zawsze dodatnia, więc w formacie z instrukcji ma bit 15 ustawiony.
+  std::vector<uint8_t> bytes = kManualFrame;
+  bytes[4] = 0xF2; bytes[5] = 0xFC;   // x = -782 w U2
+  bytes[6] = 0xB1; bytes[7] = 0x06;   // y = 1713 bez bitu 15
+  bytes[8] = 0xF0; bytes[9] = 0xFF;   // prędkość -16 w U2
+  Ld2450Parser p;
+  CHECK_EQ(feedAll(p, bytes), 1);
+  CHECK_EQ(p.frame().targets[0].x_mm, -782);
+  CHECK_EQ(p.frame().targets[0].y_mm, 1713);
+  CHECK_EQ(p.frame().targets[0].speed_cm_s, -16);
+}
+
+TEST(twos_complement_clone_positive_x) {
+  std::vector<uint8_t> bytes = kManualFrame;
+  bytes[4] = 0x0E; bytes[5] = 0x03;   // x = +782 w U2
+  bytes[6] = 0xB1; bytes[7] = 0x06;
+  Ld2450Parser p;
+  CHECK_EQ(feedAll(p, bytes), 1);
+  CHECK_EQ(p.frame().targets[0].x_mm, 782);
+}

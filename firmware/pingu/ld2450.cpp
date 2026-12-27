@@ -14,6 +14,9 @@ int16_t readSigned(const uint8_t* p) {
   return (raw & 0x8000) ? magnitude : (int16_t)-magnitude;
 }
 
+// Kod U2 (klony LD2450).
+int16_t readTwos(const uint8_t* p) { return (int16_t)readU16(p); }
+
 }  // namespace
 
 bool Ld2450Parser::feed(uint8_t byte) {
@@ -42,9 +45,12 @@ bool Ld2450Parser::feed(uint8_t byte) {
     Ld2450Target& out = f.targets[i];
     bool empty = readU16(t) == 0 && readU16(t + 2) == 0 && readU16(t + 4) == 0 && readU16(t + 6) == 0;
     if (empty) continue;
-    out.x_mm = readSigned(t);
-    out.y_mm = readSigned(t + 2);
-    out.speed_cm_s = readSigned(t + 4);
+    // y (odległość) jest zawsze dodatnie: w formacie z instrukcji ma ustawiony bit 15.
+    // Bez niego płytka nadaje zwykłym kodem U2 i tak czytamy cały Cel.
+    bool twos = (readU16(t + 2) & 0x8000) == 0;
+    out.x_mm = twos ? readTwos(t) : readSigned(t);
+    out.y_mm = twos ? readTwos(t + 2) : readSigned(t + 2);
+    out.speed_cm_s = twos ? readTwos(t + 4) : readSigned(t + 4);
     out.resolution_mm = readU16(t + 6);
     out.valid = true;
     f.count++;
