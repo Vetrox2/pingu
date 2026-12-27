@@ -9,11 +9,11 @@
 
 namespace {
 
-struct Network {
+struct WifiNetwork {
   const char* ssid;
   const char* pass;
 };
-const Network kNetworks[] = WIFI_NETWORKS;
+const WifiNetwork kNetworks[] = WIFI_NETWORKS;
 
 WiFiMulti multi;
 uint32_t lastAttemptMs = 0;
@@ -24,7 +24,7 @@ bool ntpStarted = false;
 
 void netBegin() {
   WiFi.mode(WIFI_STA);
-  for (const Network& n : kNetworks) multi.addAP(n.ssid, n.pass);
+  for (const WifiNetwork& n : kNetworks) multi.addAP(n.ssid, n.pass);
 }
 
 void netLoop() {
