@@ -14,6 +14,7 @@
     "secrets:new": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/gen-secrets.ps1",
     "test": "npm --prefix app test",
     "test:alert": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/test-alert.ps1",
-    "update": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1"
+    "update": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1",
+    "firmware:secrets": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/firmware-secrets.ps1"
   }
 }
