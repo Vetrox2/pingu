@@ -11,6 +11,8 @@
 
 Piny zmienisz w `pingu/config.h`, jeśli Twoja płytka nie wyprowadza GPIO 4/5.
 
+Ustawienie radaru: pionowo, na krótszym boku, kabel z pinami do góry, anteny w stronę pokoju (inaczej radar nie widzi ruchu w bok).
+
 ## Arduino IDE 2 (Windows)
 
 1. File → Preferences → Additional boards manager URLs:

@@ -168,6 +168,8 @@ Strona jest budowana na Twoim komputerze i wypychana na gałąź `gh-pages` (bez
 
 Najpierw sprawdź na opisie swojej płytki, czy GPIO 4 i 5 są wyprowadzone. Jeśli nie, zmień `RADAR_RX_PIN` / `RADAR_TX_PIN` w `firmware/pingu/config.h`. Zasilanie: ładowarka USB 5 V, minimum 1 A.
 
+**Ustawienie radaru (płytka HLHN):** pionowo, na krótszym boku, **kabel z pinami wychodzi do góry**, strona z antenami (złote kwadraciki) patrzy na pokój. Wtedy lewo i prawo w widoku surowym zgadzają się z rzeczywistością. Położony dłuższym bokiem do podłoża radar nie widzi ruchu w bok (mierzy wtedy kąt góra–dół). Sprawdzenie w trybie `t`: krok 70 cm w bok zmienia x o około 700 mm.
+
 ### B2. Arduino IDE
 
 Ustawienie płytki (paczka esp32 3.x, **ESP32C6 Dev Module**, **USB CDC On Boot: Enabled**) jest opisane w [firmware/README.md](../firmware/README.md). Nie trzeba instalować żadnych dodatkowych bibliotek.
