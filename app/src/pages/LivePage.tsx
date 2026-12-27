@@ -7,6 +7,7 @@ import { Icon, Mascot, Switch } from "../components/Ui";
 import { api } from "../lib/api";
 import { formatAgo, useOnline, usePlan, useSession } from "../lib/hooks";
 import { TrailKeeper, useLiveFrames, usePageVisible } from "../lib/live";
+import { useTweenedDots } from "../lib/tween";
 
 const RAW_POSE: Pose = poseFromHeading(0, 0, 0);
 const RAW_BOUNDS = { minX: -520, minY: -620, maxX: 520, maxY: 30 };
@@ -57,6 +58,7 @@ export default function LivePage() {
     return { dots: pts, trailLines: trails.current.update(pts) };
   }, [frame, now]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const smoothDots = useTweenedDots(dots);
   const s = session.data;
   const radarOnline = !!s?.radar.online;
   const live = status === "listening" && radarOnline;
@@ -134,7 +136,7 @@ export default function LivePage() {
             <PlanCanvas
               layout={rawMode ? EMPTY_LAYOUT : plan.data?.layout ?? EMPTY_LAYOUT}
               pose={pose ?? RAW_POSE}
-              dots={dots}
+              dots={smoothDots}
               trails={trailLines}
               extraBounds={rawMode ? RAW_BOUNDS : undefined}
             />

@@ -90,10 +90,13 @@ export default function CalibrationPage() {
       toast({ message: "Radar cię nie widział. Stań w polu widzenia i kołysz się lub dreptaj w miejscu.", duration: 3500, color: "warning", position: "top" });
       return;
     }
-    const avg = {
-      x: chosen.reduce((s, t) => s + t[0], 0) / chosen.length,
-      y: chosen.reduce((s, t) => s + t[1], 0) / chosen.length,
+    // mediana zamiast średniej: pojedyncze odczyty Ducha nie przesuwają punktu
+    const median = (v: number[]) => {
+      const a = v.slice().sort((p, q) => p - q);
+      const m = a.length >> 1;
+      return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
     };
+    const avg = { x: median(chosen.map((t) => t[0])), y: median(chosen.map((t) => t[1])) };
     setPoints([...points, { plan: pending, radar: avg }]);
     setPending(null);
   };
@@ -111,7 +114,7 @@ export default function CalibrationPage() {
   };
 
   const save = async () => {
-    if (!fit || !radarPos) return;
+    if (!fit || !radarPos || fitQuality(fit.rmsCm) === "zła") return;
     setSaving(true);
     try {
       await api.saveCalibration(id, {
@@ -125,8 +128,12 @@ export default function CalibrationPage() {
         rms_error_cm: fit.rmsCm,
         points: points.map((p, i) => ({ ...p, residual_cm: fit.residualsCm[i] })),
       });
+      // radar stoi w pokoju, który właśnie skalibrowano: ten plan staje się aktywny
+      await api.updateSettings({ active_plan_id: id });
       qc.invalidateQueries({ queryKey: ["plan", id] });
-      toast({ message: "Kalibracja zapisana", duration: 1500, position: "top" });
+      qc.invalidateQueries({ queryKey: ["plans"] });
+      qc.invalidateQueries({ queryKey: ["session"] });
+      toast({ message: "Kalibracja zapisana, plan jest teraz aktywny", duration: 2000, position: "top" });
       router.push("/live", "root");
     } catch (e) {
       toast({ message: `Nie zapisano: ${(e as Error).message}`, duration: 3000, color: "danger", position: "top" });
@@ -272,9 +279,17 @@ export default function CalibrationPage() {
                   </div>
                 </div>
               </div>
-              <div style={{ fontSize: 14, opacity: 0.9 }}>Przejdź się po pokoju: kropki na planie powinny iść za Tobą.</div>
+              {quality === "zła" ? (
+                <div style={{ fontSize: 14, lineHeight: 1.45 }}>
+                  Za duży błąd, takiej kalibracji nie zapiszę. Najczęściej winny jest jeden punkt: usuń ten z największą
+                  odchyłką (krok 2) albo popraw miejsce i kierunek radaru (krok 1). Przy zbieraniu stój dokładnie tam, gdzie stuknąłeś,
+                  i lekko dreptaj.
+                </div>
+              ) : (
+                <div style={{ fontSize: 14, opacity: 0.9 }}>Przejdź się po pokoju: kropki na planie powinny iść za Tobą.</div>
+              )}
               <div className="p-grid2">
-                <button className="p-btn" onClick={save} disabled={saving}>Zapisz</button>
+                <button className="p-btn" onClick={save} disabled={saving || quality === "zła"}>Zapisz</button>
                 <button className="p-btn p-btn--soft" onClick={() => setStep("points")}>Dodaj punkt</button>
               </div>
             </section>
