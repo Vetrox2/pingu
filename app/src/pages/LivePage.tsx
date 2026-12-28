@@ -88,7 +88,7 @@ export default function LivePage() {
           <header className="p-head">
             <Mascot mood={mood} bg={radarOnline ? "#38bdf8" : "#cbd9e6"} />
             <div className="p-grow">
-              <div className="p-over">{plan.data?.name ?? (s?.active_plan_id ? "…" : "Widok radaru")}</div>
+              <div className="p-over">{plan.data?.name ?? (s?.active_plan_id ? "…" : "Widok radaru")}{forceRaw ? " · widok surowy" : ""}</div>
               <h1>{headline}</h1>
             </div>
             <button className="p-icon-btn" aria-label="Zmień plan" onClick={() => router.push("/plans")}><Icon name="down" /></button>
@@ -148,7 +148,7 @@ export default function LivePage() {
                 aria-pressed={forceRaw}
                 onClick={() => setForceRaw(!forceRaw)}
               >
-                {forceRaw ? "surowy: radar na dole" : "pokaż surowy"}
+                {forceRaw ? "wróć do planu" : "pokaż surowy"}
               </button>
             )}
             <div style={{ position: "absolute", left: 14, top: 12 }}>
