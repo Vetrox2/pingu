@@ -14,13 +14,33 @@ Ld2450Frame frameWith(int16_t x, int16_t y) {
 
 Ld2450Frame emptyFrame() { return Ld2450Frame(); }
 
-// Wpuszcza ten sam Cel tyle razy, ile trzeba do potwierdzenia.
+// Osoba wchodzi: pojawia się 40 cm obok i dochodzi do (x, y), gdzie zostaje tyle ramek, ile trzeba do potwierdzenia.
 const Ld2450Frame& confirmed(TargetSmoother& s, int16_t x, int16_t y) {
+  s.update(frameWith(x + 400, y));
   for (uint8_t i = 1; i < TargetSmoother::kConfirmFrames; i++) s.update(frameWith(x, y));
   return s.update(frameWith(x, y));
 }
 
 }  // namespace
+
+TEST(static_ghost_is_never_reported) {
+  // Firanka albo fotel przed radarem: stoi w miejscu od początku, więc to nie człowiek.
+  TargetSmoother s;
+  for (int i = 0; i < 100; i++) {
+    const int16_t sway = (i % 2) ? 40 : -40;  // lekko faluje
+    CHECK_EQ(s.update(frameWith(300 + sway, 800)).count, 0);
+  }
+}
+
+TEST(static_ghost_becomes_target_once_it_walks_away) {
+  // Gdy w miejscu Ducha stanie człowiek i odejdzie, slot zaczyna go śledzić.
+  TargetSmoother s;
+  for (int i = 0; i < 20; i++) s.update(frameWith(300, 800));
+  CHECK_EQ(s.update(frameWith(300, 800)).count, 0);
+  int shown = 0;
+  for (int i = 1; i <= 10; i++) shown = s.update(frameWith(300 + i * 60, 800)).count;
+  CHECK_EQ(shown, 1);
+}
 
 TEST(short_ghost_is_not_reported) {
   // Duch: Cel, który mignie na 1-2 ramki (100-200 ms), nie pojawia się w wyniku.
@@ -81,12 +101,17 @@ TEST(short_dropout_holds_last_position) {
   CHECK_EQ(gone.count, 0);
 }
 
-TEST(large_jump_resets_position) {
+TEST(large_jump_is_a_new_target_shown_after_it_moves) {
   // Sloty LD2450 potrafią zamienić Cele miejscami: skok > 50 cm na ramkę nie jest ruchem człowieka.
+  // Nowy Cel w tym slocie pokazujemy od jego miejsca, gdy tylko się ruszy (Duch zostaje ukryty).
   TargetSmoother s;
   confirmed(s, 0, 1000);
-  const Ld2450Frame& out = s.update(frameWith(1500, 3000));
-  CHECK_EQ(out.targets[0].x_mm, 1500);
+  CHECK_EQ(s.update(frameWith(1500, 3000)).count, 0);
+  s.update(frameWith(1800, 3000));
+  s.update(frameWith(1800, 3000));
+  const Ld2450Frame& out = s.update(frameWith(1800, 3000));
+  CHECK_EQ(out.count, 1);
+  CHECK_EQ(out.targets[0].x_mm, 1800);
   CHECK_EQ(out.targets[0].y_mm, 3000);
 }
 

@@ -20,7 +20,7 @@
 #include "smoother.h"
 #include "uplink.h"
 
-#define FW_VERSION "0.3.1"
+#define FW_VERSION "0.4.0"
 
 enum class Mode : char { Net = 'n', Targets = 't', Samples = 's', Stats = 'f', Raw = 'r', Quiet = 'q' };
 

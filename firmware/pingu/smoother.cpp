@@ -31,6 +31,10 @@ const Ld2450Frame& TargetSmoother::update(const Ld2450Frame& in) {
       s.emaX = (int32_t)t.x_mm * 16;
       s.emaY = (int32_t)t.y_mm * 16;
       s.shown = t;
+      s.spawnX = t.x_mm;
+      s.spawnY = t.y_mm;
+      s.moved = false;
+      if (s.seen > 1) s.confirmed = false;  // zamiana slotów: nowy Cel musi sam pokazać, że się rusza
     } else {
       s.emaX += ((int32_t)t.x_mm * 16 - s.emaX) * kAlphaPct / 100;
       s.emaY += ((int32_t)t.y_mm * 16 - s.emaY) * kAlphaPct / 100;
@@ -44,7 +48,15 @@ const Ld2450Frame& TargetSmoother::update(const Ld2450Frame& in) {
     s.shown.speed_cm_s = t.speed_cm_s;
     s.shown.resolution_mm = t.resolution_mm;
 
-    if (s.seen >= kConfirmFrames) s.confirmed = true;
+    if (!s.moved && sq((int32_t)t.x_mm - s.spawnX) + sq((int32_t)t.y_mm - s.spawnY) > sq(kMoveMm)) s.moved = true;
+    if (!s.confirmed && s.seen >= kConfirmFrames && s.moved) {
+      // pierwszy raz widoczny: zaczynamy od bieżącej pozycji, bez doganiania średniej
+      s.confirmed = true;
+      s.emaX = (int32_t)t.x_mm * 16;
+      s.emaY = (int32_t)t.y_mm * 16;
+      s.shown.x_mm = t.x_mm;
+      s.shown.y_mm = t.y_mm;
+    }
     if (!s.confirmed) continue;
     out_.targets[i] = s.shown;
     out_.count++;
