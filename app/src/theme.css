@@ -152,7 +152,7 @@ ion-tab-button.tab-selected ion-label { font-weight: 800; }
 .p-banner { display: flex; align-items: center; gap: 8px; padding: 10px 16px; margin: 0 -16px; background: var(--p-warn-bg); color: var(--p-warn-ink); font-size: 13px; font-weight: 800; }
 
 /* przyciski */
-.p-btn { appearance: none; border: 0; border-radius: 18px; height: 52px; padding: 0 18px; font: inherit; font-size: 16px; font-weight: 800; background: var(--p-primary); color: var(--p-on-primary); display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; text-decoration: none; }
+.p-btn { white-space: nowrap; appearance: none; border: 0; border-radius: 18px; height: 52px; padding: 0 18px; font: inherit; font-size: 16px; font-weight: 800; background: var(--p-primary); color: var(--p-on-primary); display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; text-decoration: none; }
 .p-btn:disabled { background: var(--p-disabled-bg); color: var(--p-soft); cursor: default; }
 .p-btn--sm { height: 44px; border-radius: 14px; font-size: 15px; padding: 0 14px; }
 .p-btn--ghost { background: var(--p-surface); color: var(--p-primary); }
@@ -161,10 +161,18 @@ ion-tab-button.tab-selected ion-label { font-weight: 800; }
 .p-btn--warm-ghost { background: var(--p-surface); color: var(--p-warm-sub); border: 2px solid var(--p-warm-ghost-border); }
 .p-btn--danger-soft { background: var(--p-danger-bg); color: var(--p-danger-btn); }
 .p-btn--block { width: 100%; }
+/* drugorzędna akcja, np. na planie: obramowanie zamiast wypełnienia, ale nadal prostokąt jak każdy przycisk */
+.p-btn--outline { background: var(--p-surface); color: var(--p-primary); box-shadow: inset 0 0 0 2px var(--p-primary); }
+.p-btn--xs { height: 34px; border-radius: 11px; font-size: 13px; padding: 0 11px; gap: 5px; }
+/* wszystko, co się klika, lekko „wciska się” pod palcem */
+.p-btn:not(:disabled):active, .p-icon-btn:not(:disabled):active, .p-pills button:active, .p-tile--link:active { transform: scale(0.97); }
+.p-btn, .p-icon-btn, .p-pills button, .p-tile--link { transition: transform 0.08s ease; }
+.p-icon-btn:disabled { opacity: 0.4; cursor: default; }
 .p-icon-btn { appearance: none; border: 0; width: 44px; height: 44px; border-radius: 14px; background: var(--p-surface); color: var(--p-ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
 
 /* chipy i segmenty */
-.p-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--p-ok-bg); color: var(--p-ok-ink); }
+/* Chip = tylko stan (na żywo, AKTYWNY, alert). Nigdy nie jest przyciskiem: pigułka, mała, bez cienia. */
+.p-chip { pointer-events: none; user-select: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--p-ok-bg); color: var(--p-ok-ink); }
 .p-chip--grey { background: var(--p-chip-grey-bg); color: var(--p-chip-grey-ink); }
 .p-chip--warm { background: var(--p-warm-bg); color: var(--p-warm-sub); }
 .p-chip--sky { background: var(--p-chip-sky-bg); color: var(--p-chip-sky-ink); }
@@ -173,8 +181,9 @@ ion-tab-button.tab-selected ion-label { font-weight: 800; }
 .p-seg button { appearance: none; border: 0; height: 40px; border-radius: 12px; background: transparent; color: var(--p-soft); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .p-seg button[aria-pressed="true"] { background: var(--p-surface); color: var(--p-ink); font-weight: 800; }
 .p-pills { display: flex; gap: 8px; flex: none; flex-wrap: nowrap; }
-.p-pills button { appearance: none; border: 0; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--p-surface); color: var(--p-soft); font: inherit; font-weight: 800; cursor: pointer; }
-.p-pills button[aria-pressed="true"] { background: var(--p-ink); color: var(--p-bg); }
+/* Filtry (zakres, prędkość) to przyciski: prostokąt z zaokrągleniem jak .p-btn, a nie pigułka jak chip */
+.p-pills button { appearance: none; border: 0; height: 40px; padding: 0 14px; border-radius: 12px; background: var(--p-surface); color: var(--p-ink); box-shadow: inset 0 0 0 2px var(--p-field-border); font: inherit; font-weight: 800; cursor: pointer; }
+.p-pills button[aria-pressed="true"] { background: var(--p-primary); color: var(--p-on-primary); box-shadow: none; }
 
 /* przełącznik */
 .p-switch { appearance: none; border: 0; width: 54px; height: 32px; border-radius: 999px; background: var(--p-switch-off); position: relative; padding: 0; cursor: pointer; flex: none; transition: background 0.15s; }
@@ -213,3 +222,7 @@ ion-tab-button.tab-selected ion-label { font-weight: 800; }
 ion-modal.p-sheet { --height: auto; --width: 100%; --max-width: 560px; --border-radius: 28px 28px 0 0; --background: var(--p-surface); align-items: flex-end; }
 ion-modal.p-sheet .ion-page { position: relative; display: block; contain: content; }
 .p-sheet-body { padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; color: var(--p-ink); font-family: var(--p-font, inherit); }
+
+/* Kafelek, który prowadzi dalej (np. Kalibracja): wygląda jak kafelek, ma strzałkę i reaguje na dotyk */
+.p-tile--link { appearance: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+.p-tile--link .p-go { color: var(--p-primary); font-weight: 800; font-size: 12px; }

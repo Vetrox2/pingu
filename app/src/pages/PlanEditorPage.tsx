@@ -103,7 +103,7 @@ export default function PlanEditorPage() {
     setSelectedId(null);
   };
 
-  const save = async () => {
+  const save = async (): Promise<boolean> => {
     setSaving(true);
     try {
       await api.updatePlan(id, { name: name.trim() || "Plan", layout });
@@ -111,8 +111,10 @@ export default function PlanEditorPage() {
       qc.invalidateQueries({ queryKey: ["plan", id] });
       qc.invalidateQueries({ queryKey: ["plans"] });
       toast({ message: "Zapisano", duration: 1200, position: "top" });
+      return true;
     } catch (e) {
       toast({ message: `Nie zapisano: ${(e as Error).message}`, duration: 3000, color: "danger", position: "top" });
+      return false;
     } finally {
       setSaving(false);
     }
@@ -132,24 +134,28 @@ export default function PlanEditorPage() {
               onChange={(e) => { setName(e.target.value); setDirty(true); }}
               style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", font: "inherit", fontSize: 20, fontWeight: 800, color: "var(--p-ink)" }}
             />
-            <button className="p-btn p-btn--sm" onClick={save} disabled={saving || !dirty}>Zapisz</button>
+            <button className="p-btn p-btn--sm" onClick={() => save()} disabled={saving || !dirty}>{dirty ? "Zapisz" : "Zapisano"}</button>
           </header>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 }}>
             {PALETTE.map((p) => (
-              <button key={p.kind} style={tile} onClick={() => add(p)}>
+              <button key={p.kind} className="p-tile--link" style={tile} onClick={() => add(p)}>
                 <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style={{ color: "var(--p-primary)" }}>{p.icon}</svg>
                 {p.label}
               </button>
             ))}
             <button
-              style={{ ...tile, background: "var(--p-primary-soft)", fontWeight: 800, opacity: dirty ? 0.5 : 1 }}
-              disabled={dirty}
-              title={dirty ? "Najpierw zapisz plan" : undefined}
-              onClick={() => router.push(`/plans/${id}/calibrate`)}
+              className="p-tile--link"
+              style={{ ...tile, background: "var(--p-primary-soft)", fontWeight: 800 }}
+              disabled={saving}
+              onClick={async () => {
+                // kalibracja liczy się na zapisanym planie, więc niezapisane zmiany zapisujemy po drodze
+                if (dirty && !(await save())) return;
+                router.push(`/plans/${id}/calibrate`);
+              }}
             >
               <Icon name="radar" size={24} width={2} />
-              Kalibruj
+              {dirty ? "Zapisz i kalibruj" : "Kalibruj"}
             </button>
           </div>
 

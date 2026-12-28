@@ -106,12 +106,11 @@ export default function PlansPage() {
                     </div>
                     {!active && (
                       <button
-                        className="p-icon-btn"
-                        aria-label="Ustaw jako aktywny"
-                        style={{ alignSelf: "center", background: "var(--p-bg)", color: "var(--p-soft)" }}
+                        className="p-btn p-btn--xs p-btn--outline"
+                        style={{ alignSelf: "center" }}
                         onClick={(e) => { e.stopPropagation(); activate(p.id); }}
                       >
-                        <Icon name="star" />
+                        Ustaw aktywny
                       </button>
                     )}
                   </div>
@@ -123,7 +122,7 @@ export default function PlansPage() {
               );
             })}
           </div>
-          {!!plans.data?.length && <p className="p-muted" style={{ textAlign: "center" }}>Przesuń plan w lewo, żeby go usunąć. Gwiazdka ustawia plan jako aktywny.</p>}
+          {!!plans.data?.length && <p className="p-muted" style={{ textAlign: "center" }}>Stuknij plan, żeby go edytować. Przesuń w lewo, żeby usunąć.</p>}
         </div>
       </IonContent>
     </IonPage>

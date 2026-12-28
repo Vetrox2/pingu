@@ -91,7 +91,7 @@ export default function LivePage() {
               <div className="p-over">{plan.data?.name ?? (s?.active_plan_id ? "…" : "Widok radaru")}{forceRaw ? " · widok surowy" : ""}</div>
               <h1>{headline}</h1>
             </div>
-            <button className="p-icon-btn" aria-label="Zmień plan" onClick={() => router.push("/plans")}><Icon name="down" /></button>
+            <button className="p-btn p-btn--xs p-btn--soft" style={{ background: "var(--p-surface)" }} onClick={() => router.push("/plans")}>Zmień plan</button>
           </header>
 
           {s?.pending_alert && (
@@ -123,7 +123,7 @@ export default function LivePage() {
           {s && !s.active_plan_id && (
             <section className="p-card p-row">
               <div className="p-grow"><h3>Nie wybrano planu</h3><div className="p-muted">Widzisz surowy obraz radaru: radar na dole, patrzy w górę</div></div>
-              <button className="p-btn p-btn--sm" onClick={() => router.push("/plans")}>Wybierz</button>
+              <button className="p-btn p-btn--sm" onClick={() => router.push("/plans")}>Wybierz plan</button>
             </section>
           )}
           {s?.active_plan_id && plan.data && rawMode && !cal && (
@@ -143,12 +143,13 @@ export default function LivePage() {
             />
             {cal && (
               <button
-                className={`p-chip ${forceRaw ? "p-chip--warm" : "p-chip--grey"}`}
-                style={{ position: "absolute", right: 12, top: 10, border: 0, font: "inherit", fontWeight: 800, cursor: "pointer" }}
+                className="p-btn p-btn--xs p-btn--outline"
+                style={{ position: "absolute", right: 10, top: 8 }}
                 aria-pressed={forceRaw}
                 onClick={() => setForceRaw(!forceRaw)}
               >
-                {forceRaw ? "wróć do planu" : "pokaż surowy"}
+                <Icon name={forceRaw ? "back" : "radar"} size={15} />
+                {forceRaw ? "Wróć do planu" : "Widok surowy"}
               </button>
             )}
             <div style={{ position: "absolute", left: 14, top: 12 }}>
@@ -166,11 +167,15 @@ export default function LivePage() {
               <div className="p-v p-row" style={{ gap: 6 }}><span className="p-dot" style={{ background: radarOnline ? "#16a34a" : "#dc2626" }} />{radarOnline ? "działa" : "nie odpowiada"}</div>
               <div className="p-muted" style={{ fontSize: 12 }}>sygnał {formatAgo(s?.radar.last_seen_at ?? null)}</div>
             </div>
-            <div className="p-tile">
+            <button
+              className="p-tile p-tile--link"
+              disabled={!plan.data}
+              onClick={() => plan.data && router.push(`/plans/${plan.data.id}/calibrate`)}
+            >
               <div className="p-k">Kalibracja</div>
               <div className="p-v">{cal ? `${cal.points.length} punktów` : "brak"}</div>
-              <div className="p-muted" style={{ fontSize: 12 }}>{cal ? `radar ±${Math.round(cal.rms_error_cm)} cm · ${formatAgo(cal.created_at)}` : "skalibruj plan"}</div>
-            </div>
+              <div className="p-go">{cal ? "Kalibruj ponownie ›" : "Skalibruj ›"}</div>
+            </button>
           </div>
 
           <section className={`p-card p-row ${s?.away_mode ? "p-card--dark" : ""}`}>

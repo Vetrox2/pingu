@@ -225,32 +225,32 @@ export default function CalibrationPage() {
                 <div className="p-muted">Stuknij jego miejsce na planie i ustaw, w którą stronę patrzy.</div>
               </div>
               <div className="p-row">
-                <button className="p-icon-btn" style={{ background: "var(--p-bg)" }} aria-label="Obróć w lewo o 90°" onClick={() => setHeading((heading + 270) % 360)}><Icon name="undo" /></button>
+                <button className="p-btn p-btn--xs p-btn--soft" aria-label="Obróć w lewo o 90°" onClick={() => setHeading((heading + 270) % 360)}>−90°</button>
                 <input
                   type="range" min={0} max={355} step={5} value={heading}
                   aria-label="Kierunek radaru"
                   onChange={(e) => setHeading(Number(e.target.value))}
                   style={{ flex: 1, accentColor: "var(--p-primary)" }}
                 />
-                <button className="p-icon-btn" style={{ background: "var(--p-bg)" }} aria-label="Obróć w prawo o 90°" onClick={() => setHeading((heading + 90) % 360)}><Icon name="redo" /></button>
+                <button className="p-btn p-btn--xs p-btn--soft" aria-label="Obróć w prawo o 90°" onClick={() => setHeading((heading + 90) % 360)}>+90°</button>
                 <strong style={{ width: 44, textAlign: "right" }}>{heading}°</strong>
               </div>
-              <button className="p-btn p-btn--block" disabled={!radarPos} onClick={() => setStep("points")}>Dalej</button>
+              <button className="p-btn p-btn--block" disabled={!radarPos} onClick={() => setStep("points")}>{radarPos ? "Dalej: punkty" : "Najpierw stuknij miejsce radaru"}</button>
             </section>
           )}
 
           {step === "points" && (
             <section className="p-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <div>
-                <h3>{collectStart !== null ? "Kołysz się w miejscu…" : pending ? "Gotowe? Zbieraj" : `Punkt ${points.length + 1}: stuknij, gdzie stoisz`}</h3>
+                <h3>{collectStart !== null ? "Dreptaj w miejscu…" : pending ? `Punkt ${points.length + 1}: stań tam i zbieraj` : `Punkt ${points.length + 1}: stuknij na planie, gdzie stoisz`}</h3>
                 <div className="p-muted">
                   Radar gubi osobę nieruchomą, więc przez 3 s dreptaj w miejscu. Zrób 2–3 punkty daleko od siebie.
                 </div>
               </div>
               {collectStart !== null && <div className="p-progress"><span style={{ width: `${Math.round(progress * 100)}%` }} /></div>}
               <div className="p-grid2">
-                <button className="p-btn" disabled={!pending || collectStart !== null || status !== "listening"} onClick={startCollect}>Zbieraj 3 s</button>
-                <button className="p-btn p-btn--soft" disabled={points.length === 0 || collectStart !== null} onClick={() => setStep("result")}>Wynik</button>
+                <button className="p-btn" disabled={!pending || collectStart !== null || status !== "listening"} onClick={startCollect}>{collectStart !== null ? "Zbieram…" : "Zbieraj punkt (3 s)"}</button>
+                <button className="p-btn p-btn--soft" disabled={points.length === 0 || collectStart !== null} onClick={() => setStep("result")}>Zobacz wynik</button>
               </div>
               {points.length > 0 && (
                 <div className="p-list">
@@ -287,8 +287,8 @@ export default function CalibrationPage() {
                 dokładnie na nie, a pomiędzy poprawka przechodzi płynnie. {quality === "zła" ? "Przy tak dużej różnicy dodaj punkty tam, gdzie kropka najbardziej ucieka." : "Przejdź się po pokoju: kropka powinna iść za Tobą."}
               </div>
               <div className="p-grid2">
-                <button className="p-btn" onClick={save} disabled={saving}>Zapisz</button>
-                <button className="p-btn p-btn--soft" onClick={() => setStep("points")}>Dodaj punkt</button>
+                <button className="p-btn" onClick={save} disabled={saving}>Zapisz kalibrację</button>
+                <button className="p-btn p-btn--soft" onClick={() => setStep("points")}>Dodaj punkty</button>
               </div>
             </section>
           )}
