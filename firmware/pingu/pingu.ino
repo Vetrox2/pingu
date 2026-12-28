@@ -20,7 +20,7 @@
 #include "smoother.h"
 #include "uplink.h"
 
-#define FW_VERSION "0.4.0"
+#define FW_VERSION "0.5.0"
 
 enum class Mode : char { Net = 'n', Targets = 't', Samples = 's', Stats = 'f', Raw = 'r', Quiet = 'q' };
 
@@ -183,12 +183,29 @@ static void networkStep() {
   }
 }
 
+// Tryb wielu celów (do 3 osób). Moduł mógł przyjść ustawiony na jeden cel.
+// Ramki komend LD2450: FD FC FB FA | długość | komenda | wartość | 04 03 02 01. Odpowiedzi parser pomija.
+void radarMultiTarget() {
+  const uint8_t enableCfg[] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0xFF, 0x00, 0x01, 0x00, 0x04, 0x03, 0x02, 0x01};
+  const uint8_t multi[]     = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0x90, 0x00, 0x04, 0x03, 0x02, 0x01};
+  const uint8_t endCfg[]    = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0xFE, 0x00, 0x04, 0x03, 0x02, 0x01};
+  Serial1.write(enableCfg, sizeof(enableCfg));
+  delay(100);
+  Serial1.write(multi, sizeof(multi));
+  delay(100);
+  Serial1.write(endCfg, sizeof(endCfg));
+  delay(100);
+  while (Serial1.available()) Serial1.read();  // wyrzuć potwierdzenia
+}
+
 void setup() {
   Serial.begin(115200);
   uint32_t start = millis();
   while (!Serial && millis() - start < 3000) delay(10);  // czekaj na USB CDC
   Serial1.setRxBufferSize(4096);  // zapas na czas blokujących żądań HTTPS
   Serial1.begin(RADAR_BAUD, SERIAL_8N1, RADAR_RX_PIN, RADAR_TX_PIN);
+  delay(300);  // radar startuje chwilę po zasileniu
+  radarMultiTarget();
   netBegin();
   Serial.printf("\nPingu %s. Komendy: n t s f r i q\n", FW_VERSION);
 }

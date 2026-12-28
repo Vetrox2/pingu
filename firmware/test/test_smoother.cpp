@@ -14,10 +14,18 @@ Ld2450Frame frameWith(int16_t x, int16_t y) {
 
 Ld2450Frame emptyFrame() { return Ld2450Frame(); }
 
-// Osoba wchodzi: pojawia się 40 cm obok i dochodzi do (x, y), gdzie zostaje tyle ramek, ile trzeba do potwierdzenia.
+Ld2450Frame frameWith2(int16_t x1, int16_t y1, int16_t x2, int16_t y2) {
+  Ld2450Frame f;
+  f.targets[0].x_mm = x1; f.targets[0].y_mm = y1; f.targets[0].valid = true;
+  f.targets[1].x_mm = x2; f.targets[1].y_mm = y2; f.targets[1].valid = true;
+  f.count = 2;
+  return f;
+}
+
+// Osoba wchodzi: pojawia się 80 cm obok i dochodzi do (x, y) krokami po 20 cm, potem chwilę stoi.
 const Ld2450Frame& confirmed(TargetSmoother& s, int16_t x, int16_t y) {
-  s.update(frameWith(x + 400, y));
-  for (uint8_t i = 1; i < TargetSmoother::kConfirmFrames; i++) s.update(frameWith(x, y));
+  for (int d = 800; d > 0; d -= 200) s.update(frameWith(x + d, y));
+  s.update(frameWith(x, y));
   return s.update(frameWith(x, y));
 }
 
@@ -101,18 +109,34 @@ TEST(short_dropout_holds_last_position) {
   CHECK_EQ(gone.count, 0);
 }
 
-TEST(large_jump_is_a_new_target_shown_after_it_moves) {
-  // Sloty LD2450 potrafią zamienić Cele miejscami: skok > 50 cm na ramkę nie jest ruchem człowieka.
-  // Nowy Cel w tym slocie pokazujemy od jego miejsca, gdy tylko się ruszy (Duch zostaje ukryty).
+TEST(far_jump_is_another_target_not_a_teleport) {
+  // Skok o 2,5 m w jednej ramce to inny Cel: stary jest chwilę podtrzymany, nowy musi pokazać, że się rusza.
   TargetSmoother s;
   confirmed(s, 0, 1000);
-  CHECK_EQ(s.update(frameWith(1500, 3000)).count, 0);
-  s.update(frameWith(1800, 3000));
-  s.update(frameWith(1800, 3000));
-  const Ld2450Frame& out = s.update(frameWith(1800, 3000));
-  CHECK_EQ(out.count, 1);
-  CHECK_EQ(out.targets[0].x_mm, 1800);
-  CHECK_EQ(out.targets[0].y_mm, 3000);
+  const Ld2450Frame& a = s.update(frameWith(1500, 3000));
+  CHECK_EQ(a.count, 1);
+  CHECK_EQ(a.targets[0].x_mm, 0);  // stary Cel w miejscu, bez teleportu
+  int shown = 0;
+  for (int i = 1; i <= 12; i++) shown = s.update(frameWith(1500 + i * 80, 3000)).count;
+  CHECK_EQ(shown, 1);
+}
+
+TEST(two_people_swapping_slots_both_stay_visible) {
+  // LD2450 przy dwóch osobach potrafi zamieniać je slotami co ramkę. Obie mają być widoczne cały czas.
+  TargetSmoother s;
+  for (int i = 0; i < 6; i++) s.update(frameWith2(-1000 + i * 150, 2000, 1000 - i * 150, 3000));
+  for (int i = 0; i < 30; i++) {
+    int16_t ax = -100 + (i % 3) * 30, bx = 100 - (i % 3) * 30;
+    const Ld2450Frame& out = (i % 2) ? s.update(frameWith2(bx, 3000, ax, 2000)) : s.update(frameWith2(ax, 2000, bx, 3000));
+    CHECK_EQ(out.count, 2);
+  }
+}
+
+TEST(wiggling_ghost_is_never_reported) {
+  // Duch z odbić faluje o ±20 cm wokół jednego miejsca. To wciąż nie człowiek.
+  TargetSmoother s;
+  const int16_t dx[] = {200, -180, 150, -200, 190, -120, 210, -160};
+  for (int i = 0; i < 400; i++) CHECK_EQ(s.update(frameWith(300 + dx[i % 8], 800 - dx[(i + 3) % 8])).count, 0);
 }
 
 TEST(keeps_speed_from_latest_frame) {
