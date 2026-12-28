@@ -226,3 +226,6 @@ ion-modal.p-sheet .ion-page { position: relative; display: block; contain: conte
 /* Kafelek, który prowadzi dalej (np. Kalibracja): wygląda jak kafelek, ma strzałkę i reaguje na dotyk */
 .p-tile--link { appearance: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
 .p-tile--link .p-go { color: var(--p-primary); font-weight: 800; font-size: 12px; }
+
+/* Arkusz przyklejony do dołu ekranu wewnątrz strony (np. „Punkt zapisany” w kalibracji) */
+.p-sheet-fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 20px 18px calc(22px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: var(--p-surface); color: var(--p-ink); box-shadow: 0 -10px 30px rgba(15, 42, 61, 0.16); display: flex; flex-direction: column; gap: 12px; max-width: 560px; margin: 0 auto; }
