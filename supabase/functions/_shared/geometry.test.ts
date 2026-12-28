@@ -4,7 +4,7 @@ const assert = (cond: unknown, msg?: string) => nodeAssert.ok(cond, msg);
 const assertEquals = <T>(a: T, b: T) => nodeAssert.deepEqual(a, b);
 const assertAlmostEquals = (a: number, b: number, eps: number) =>
   nodeAssert.ok(Math.abs(a - b) <= eps, `${a} != ${b} (±${eps})`);
-import { fitPose, inMask, poseFromHeading, rectBounds, toPlan } from "./geometry.ts";
+import { fitPose, inMask, poseFromCalibration, poseFromHeading, rectBounds, toPlan, withAnchors } from "./geometry.ts";
 
 const close = (a: number, b: number, eps = 0.5) => assertAlmostEquals(a, b, eps);
 
@@ -100,4 +100,54 @@ Deno.test("fitPose without points falls back to the declared heading", () => {
   close(fit.pose.theta, Math.PI / 2, 1e-6);
   close(fit.pose.tx, 10, 1e-6);
   assertEquals(fit.rmsCm, 0);
+});
+
+// Twoje prawdziwe punkty z kalibracji z 27.12 (radar mierzył obok tego, co stuknąłeś)
+const REAL_POINTS = [
+  { plan: { x: 214, y: 47 }, radar: { x: -43, y: 3871 } },
+  { plan: { x: 148, y: 92 }, radar: { x: -189, y: 3742 } },
+  { plan: { x: 234, y: 235 }, radar: { x: -385, y: 2103 } },
+  { plan: { x: 143, y: 280 }, radar: { x: -483, y: 2198 } },
+  { plan: { x: 216, y: 305 }, radar: { x: -380, y: 1157 } },
+];
+
+Deno.test("anchors pull radar readings at calibration points exactly onto the tapped spots", () => {
+  const fit = fitPose(REAL_POINTS, { x: 214, y: 415 }, 345);
+  assert(fit.rmsCm > 15, "sztywne dopasowanie zostawia błąd");
+  const pose = withAnchors(fit.pose, REAL_POINTS);
+  for (const p of REAL_POINTS) {
+    const [px, py] = toPlan(pose, p.radar.x, p.radar.y);
+    close(px, p.plan.x, 1);
+    close(py, p.plan.y, 1);
+  }
+});
+
+Deno.test("between anchors the correction blends smoothly", () => {
+  const pts = [
+    { plan: { x: 0, y: -200 }, radar: { x: 0, y: 2000 } },
+    { plan: { x: 0, y: -100 }, radar: { x: 0, y: 1000 } },
+  ];
+  // radar na (0,0) patrzy w górę; przesuwamy kotwice: dalsza o 40 cm w prawo, bliższa bez zmian
+  const pose = withAnchors(poseFromHeading(0, 0, 0), [
+    { plan: { x: 40, y: -200 }, radar: pts[0].radar },
+    { plan: { x: 0, y: -100 }, radar: pts[1].radar },
+  ]);
+  const [mx] = toPlan(pose, 0, 1500); // w połowie
+  assert(mx > 5 && mx < 35, `poprawka w połowie powinna być pośrednia, jest ${mx}`);
+});
+
+Deno.test("pose without anchors behaves exactly as before", () => {
+  const plain = poseFromHeading(100, 400, 30);
+  const anchored = withAnchors(plain, []);
+  assertEquals(toPlan(anchored, 500, 2000), toPlan(plain, 500, 2000));
+});
+
+Deno.test("poseFromCalibration rebuilds anchors from the stored row", () => {
+  const fit = fitPose(REAL_POINTS, { x: 214, y: 415 }, 345);
+  const pose = poseFromCalibration({
+    tx_cm: fit.pose.tx, ty_cm: fit.pose.ty, theta_rad: fit.pose.theta, mirrored: fit.pose.mirrored, points: REAL_POINTS,
+  });
+  const [px, py] = toPlan(pose, REAL_POINTS[2].radar.x, REAL_POINTS[2].radar.y);
+  close(px, 234, 1);
+  close(py, 235, 1);
 });

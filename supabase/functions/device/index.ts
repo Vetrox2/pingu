@@ -1,3 +1,4 @@
+import { poseFromCalibration, type Correspondence } from "../_shared/geometry.ts";
 // Edge Function dla Radaru (nagłówek x-radar-code).
 //   POST /device/batch      paczka próbek Historii ruchu (co 2,5 s, gdy Radar coś wykrywa)
 //   POST /device/heartbeat  Sygnał życia (co 5 min)
@@ -42,12 +43,12 @@ async function loadActivePlan(activePlanId: string | null): Promise<PlanContext 
     | { layout: Layout }
     | null;
   const cal = must(
-    await db().from("calibrations").select("tx_cm, ty_cm, theta_rad, mirrored").eq("plan_id", activePlanId).maybeSingle(),
-  ) as { tx_cm: number; ty_cm: number; theta_rad: number; mirrored: boolean } | null;
+    await db().from("calibrations").select("tx_cm, ty_cm, theta_rad, mirrored, points").eq("plan_id", activePlanId).maybeSingle(),
+  ) as { tx_cm: number; ty_cm: number; theta_rad: number; mirrored: boolean; points: Correspondence[] | null } | null;
   if (!plan || !cal) return null; // bez Kalibracji: surowe dane, bez Maski
   return {
     outline: plan.layout.outline ?? [],
-    pose: { tx: cal.tx_cm, ty: cal.ty_cm, theta: cal.theta_rad, mirrored: cal.mirrored },
+    pose: poseFromCalibration(cal), // sztywna poza + Kotwice z Punktów kontrolnych
   };
 }
 

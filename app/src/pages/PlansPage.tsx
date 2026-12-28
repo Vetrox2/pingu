@@ -1,6 +1,5 @@
 import { IonContent, IonItem, IonItemOption, IonItemOptions, IonItemSliding, IonPage, useIonAlert, useIonRouter } from "@ionic/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { fitQuality } from "@shared/geometry.ts";
 import { Icon, MiniPlan, outlineSize } from "../components/Ui";
 import { api } from "../lib/api";
 import { formatAgo, usePlans, useSession } from "../lib/hooks";
@@ -9,9 +8,7 @@ import type { Plan } from "../lib/types";
 function calibrationLine(p: Plan) {
   const c = p.calibration_summary;
   if (!c) return <span style={{ color: "var(--p-warm-sub)", fontWeight: 700 }}>Bez kalibracji</span>;
-  const q = fitQuality(c.rms_error_cm);
-  const color = q === "dobra" ? "var(--p-ok-ink)" : q === "średnia" ? "var(--p-muted)" : "var(--p-danger-sub)";
-  return <span style={{ color, fontWeight: 700 }}>Kalibracja {q} · {Math.round(c.rms_error_cm)} cm</span>;
+  return <span style={{ color: "var(--p-ok-ink)", fontWeight: 700 }}>Skalibrowany · {c.points} pkt · radar ±{Math.round(c.rms_error_cm)} cm</span>;
 }
 
 export default function PlansPage() {

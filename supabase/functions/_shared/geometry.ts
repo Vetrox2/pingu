@@ -27,11 +27,21 @@ export interface Layout {
   furniture: Furniture[];
 }
 
+/** Kotwica Kalibracji: tu (po sztywnym przeliczeniu) radar widzi Cel, a o (dx, dy) obok stał naprawdę. */
+export interface Anchor {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+}
+
 export interface Pose {
   tx: number;
   ty: number;
   theta: number;
   mirrored: boolean;
+  /** Poprawki z Punktów kontrolnych: odczyt w punkcie trafia dokładnie w stuknięte miejsce, pomiędzy płynnie. */
+  anchors?: Anchor[];
 }
 
 export interface Correspondence {
@@ -51,11 +61,56 @@ export function toLocal(xMm: number, yMm: number, mirrored: boolean): [number, n
   return [((mirrored ? -xMm : xMm) / 10), -yMm / 10];
 }
 
-export function toPlan(pose: Pose, xMm: number, yMm: number): [number, number] {
+function toPlanRigid(pose: Pose, xMm: number, yMm: number): [number, number] {
   const [lx, ly] = toLocal(xMm, yMm, pose.mirrored);
   const c = Math.cos(pose.theta);
   const s = Math.sin(pose.theta);
   return [pose.tx + c * lx - s * ly, pose.ty + s * lx + c * ly];
+}
+
+/**
+ * Poprawka w punkcie Planu: średnia poprawek Kotwic ważona 1/odległość² (IDW).
+ * W samej Kotwicy daje jej poprawkę, daleko od wszystkich ich średnią.
+ */
+function anchorCorrection(anchors: Anchor[], x: number, y: number): [number, number] {
+  let sw = 0, sx = 0, sy = 0;
+  for (const a of anchors) {
+    const d2 = (a.x - x) ** 2 + (a.y - y) ** 2;
+    if (d2 < 1) return [a.dx, a.dy];
+    const w = 1 / d2;
+    sw += w;
+    sx += w * a.dx;
+    sy += w * a.dy;
+  }
+  return [sx / sw, sy / sw];
+}
+
+export function toPlan(pose: Pose, xMm: number, yMm: number): [number, number] {
+  const [px, py] = toPlanRigid(pose, xMm, yMm);
+  if (!pose.anchors?.length) return [px, py];
+  const [dx, dy] = anchorCorrection(pose.anchors, px, py);
+  return [px + dx, py + dy];
+}
+
+/** Dokłada do sztywnej pozy Kotwice z Punktów kontrolnych (radar w mm, Plan w cm). */
+export function withAnchors(pose: Pose, points: Correspondence[]): Pose {
+  const rigid: Pose = { tx: pose.tx, ty: pose.ty, theta: pose.theta, mirrored: pose.mirrored };
+  const anchors = points.map((p) => {
+    const [x, y] = toPlanRigid(rigid, p.radar.x, p.radar.y);
+    return { x, y, dx: p.plan.x - x, dy: p.plan.y - y };
+  });
+  return anchors.length ? { ...rigid, anchors } : rigid;
+}
+
+/** Poza z zapisanej Kalibracji (wiersz z bazy albo z API), razem z Kotwicami. */
+export function poseFromCalibration(cal: {
+  tx_cm: number;
+  ty_cm: number;
+  theta_rad: number;
+  mirrored: boolean;
+  points?: Correspondence[] | null;
+}): Pose {
+  return withAnchors({ tx: cal.tx_cm, ty: cal.ty_cm, theta: cal.theta_rad, mirrored: cal.mirrored }, cal.points ?? []);
 }
 
 export function poseFromHeading(radarX: number, radarY: number, headingDeg: number, mirrored = false): Pose {

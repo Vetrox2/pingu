@@ -1,7 +1,7 @@
 import { IonContent, IonPage, useIonRouter, useIonViewDidEnter, useIonViewDidLeave } from "@ionic/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fitQuality, inMask, poseFromHeading, toPlan, type Pose } from "@shared/geometry.ts";
+import { inMask, poseFromCalibration, poseFromHeading, toPlan, type Pose } from "@shared/geometry.ts";
 import { PlanCanvas } from "../components/PlanCanvas";
 import { Icon, Mascot, Switch } from "../components/Ui";
 import { api } from "../lib/api";
@@ -42,7 +42,7 @@ export default function LivePage() {
 
   const cal = plan.data?.calibration ?? null;
   const [forceRaw, setForceRaw] = useState(false);
-  const pose: Pose | null = cal && !forceRaw ? { tx: cal.tx_cm, ty: cal.ty_cm, theta: cal.theta_rad, mirrored: cal.mirrored } : null;
+  const pose: Pose | null = cal && !forceRaw ? poseFromCalibration(cal) : null;
   const rawMode = !pose;
 
   const trails = useRef(new TrailKeeper());
@@ -168,8 +168,8 @@ export default function LivePage() {
             </div>
             <div className="p-tile">
               <div className="p-k">Kalibracja</div>
-              <div className="p-v">{cal ? `${fitQuality(cal.rms_error_cm)} · ${Math.round(cal.rms_error_cm)} cm` : "brak"}</div>
-              <div className="p-muted" style={{ fontSize: 12 }}>{cal ? `${cal.points.length} pkt · ${formatAgo(cal.created_at)}` : "skalibruj plan"}</div>
+              <div className="p-v">{cal ? `${cal.points.length} punktów` : "brak"}</div>
+              <div className="p-muted" style={{ fontSize: 12 }}>{cal ? `radar ±${Math.round(cal.rms_error_cm)} cm · ${formatAgo(cal.created_at)}` : "skalibruj plan"}</div>
             </div>
           </div>
 

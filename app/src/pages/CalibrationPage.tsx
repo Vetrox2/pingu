@@ -3,7 +3,7 @@ import { IonContent, IonPage, IonSpinner, useIonRouter, useIonToast, useIonViewD
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { fitPose, fitQuality, type Pose, toPlan } from "@shared/geometry.ts";
+import { fitPose, fitQuality, type Pose, toPlan, withAnchors } from "@shared/geometry.ts";
 import { PlanCanvas, type CanvasMarker } from "../components/PlanCanvas";
 import { Icon } from "../components/Ui";
 import { api } from "../lib/api";
@@ -59,6 +59,9 @@ export default function CalibrationPage() {
     () => (radarPos ? fitPose(points, radarPos, heading) : null),
     [points, radarPos, heading],
   );
+  // Kotwice: odczyt radaru w każdym Punkcie kontrolnym trafia tam, gdzie stuknięto, pomiędzy płynnie
+  const corrected = useMemo(() => (fit ? withAnchors(fit.pose, points) : null), [fit, points]);
+
 
   // zbieranie ramek dla Punktu kontrolnego
   useEffect(() => {
@@ -114,7 +117,7 @@ export default function CalibrationPage() {
   };
 
   const save = async () => {
-    if (!fit || !radarPos || fitQuality(fit.rmsCm) === "zła") return;
+    if (!fit || !radarPos) return;
     setSaving(true);
     try {
       await api.saveCalibration(id, {
@@ -159,7 +162,7 @@ export default function CalibrationPage() {
   // podgląd: gdzie radar widzi Cele przy obecnym dopasowaniu
   const dots = fit && frame && Date.now() - frame.receivedAt < 2000
     ? frame.c.map(([x, y]) => {
-      const [px, py] = toPlan(fit.pose, x, y);
+      const [px, py] = toPlan(corrected ?? fit.pose, x, y);
       return { x: px, y: py };
     })
     : [];
@@ -171,7 +174,7 @@ export default function CalibrationPage() {
   ];
   const order = ["radar", "points", "result"];
   const quality = fit ? fitQuality(fit.rmsCm) : null;
-  const resultCard = quality === "dobra" ? "p-card--ok" : quality === "średnia" ? "" : "p-card--danger";
+  const resultCard = quality === "dobra" ? "p-card--ok" : quality === "średnia" ? "" : "p-card--warm";
 
   return (
     <IonPage>
@@ -200,7 +203,7 @@ export default function CalibrationPage() {
           <div className="p-plan p-plan--grow" style={{ minHeight: 260 }}>
             <PlanCanvas
               layout={plan.data.layout}
-              pose={step === "radar" ? null : fit?.pose ?? null}
+              pose={step === "radar" ? null : corrected ?? null}
               radarMarker={step === "radar" && radarPos ? { ...radarPos, headingDeg: heading } : null}
               markers={markers}
               dots={dots}
@@ -273,23 +276,18 @@ export default function CalibrationPage() {
               <div className="p-row">
                 <Icon name="radar" size={30} width={2} />
                 <div className="p-grow">
-                  <div style={{ fontSize: 20, fontWeight: 800 }}>Kalibracja {quality} · {fit.rmsCm.toFixed(0)} cm</div>
+                  <div style={{ fontSize: 20, fontWeight: 800 }}>Radar zgodny {quality === "dobra" ? "dobrze" : quality === "średnia" ? "średnio" : "słabo"} · {fit.rmsCm.toFixed(0)} cm</div>
                   <div style={{ fontSize: 13, opacity: 0.85 }}>
                     kąt {((fit.pose.theta * 180) / Math.PI).toFixed(0)}°{fit.pose.mirrored ? " · oś X odwrócona" : ""} · {points.length} pkt
                   </div>
                 </div>
               </div>
-              {quality === "zła" ? (
-                <div style={{ fontSize: 14, lineHeight: 1.45 }}>
-                  Za duży błąd, takiej kalibracji nie zapiszę. Najczęściej winny jest jeden punkt: usuń ten z największą
-                  odchyłką (krok 2) albo popraw miejsce i kierunek radaru (krok 1). Przy zbieraniu stój dokładnie tam, gdzie stuknąłeś,
-                  i lekko dreptaj.
-                </div>
-              ) : (
-                <div style={{ fontSize: 14, opacity: 0.9 }}>Przejdź się po pokoju: kropki na planie powinny iść za Tobą.</div>
-              )}
+              <div style={{ fontSize: 14, lineHeight: 1.45, opacity: 0.9 }}>
+                Średnio o tyle radar mierzy obok stukniętych miejsc. Po zapisie odczyty w Punktach kontrolnych są ściągane
+                dokładnie na nie, a pomiędzy poprawka przechodzi płynnie. {quality === "zła" ? "Przy tak dużej różnicy dodaj punkty tam, gdzie kropka najbardziej ucieka." : "Przejdź się po pokoju: kropka powinna iść za Tobą."}
+              </div>
               <div className="p-grid2">
-                <button className="p-btn" onClick={save} disabled={saving || quality === "zła"}>Zapisz</button>
+                <button className="p-btn" onClick={save} disabled={saving}>Zapisz</button>
                 <button className="p-btn p-btn--soft" onClick={() => setStep("points")}>Dodaj punkt</button>
               </div>
             </section>

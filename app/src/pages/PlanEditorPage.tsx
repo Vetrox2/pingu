@@ -2,7 +2,7 @@ import { IonContent, IonPage, IonSpinner, useIonRouter, useIonToast } from "@ion
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
-import type { Furniture, Layout, Rect } from "@shared/geometry.ts";
+import { poseFromCalibration, type Furniture, type Layout, type Rect } from "@shared/geometry.ts";
 import { PlanCanvas, SNAP_CM } from "../components/PlanCanvas";
 import { Icon, Stepper } from "../components/Ui";
 import { api } from "../lib/api";
@@ -156,7 +156,7 @@ export default function PlanEditorPage() {
           <div className="p-plan p-plan--grow" style={{ minHeight: 280 }}>
             <PlanCanvas
               layout={layout}
-              pose={cal ? { tx: cal.tx_cm, ty: cal.ty_cm, theta: cal.theta_rad, mirrored: cal.mirrored } : null}
+              pose={cal ? poseFromCalibration(cal) : null}
               editable
               selectedId={selectedId}
               onSelect={setSelectedId}
