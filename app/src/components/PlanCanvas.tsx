@@ -133,35 +133,54 @@ export function PlanCanvas(props: Props) {
     if (p && onTap) onTap({ x: (p.x - ox) / scale, y: (p.y - oy) / scale });
   };
 
-  const heatMax = Math.max(1, ...(props.heat?.cells.map((c) => c.n) ?? [1]));
+  // skala od 95. percentyla: jedna bardzo gorąca kratka nie wygasza całej mapy
+  const heatRef = (() => {
+    const ns = (props.heat?.cells ?? []).map((c) => c.n).sort((a, b) => a - b);
+    return Math.max(1, ns.length ? ns[Math.floor((ns.length - 1) * 0.95)] : 1);
+  })();
+  const heatColor = (n: number) => {
+    const t = Math.min(1, n / heatRef);
+    // żółty -> pomarańczowy -> czerwony
+    const stops = [[253, 230, 138], [251, 146, 60], [220, 38, 38]];
+    const k = t * 2, i = Math.min(1, Math.floor(k)), f = k - i;
+    const c = stops[i].map((v, j) => Math.round(v + (stops[i + 1][j] - v) * f));
+    return { fill: `rgb(${c[0]},${c[1]},${c[2]})`, opacity: (dark ? 0.62 : 0.45) + (dark ? 0.38 : 0.5) * t };
+  };
+  const heatOn = !!props.heat?.cells.length;
   const radar = props.pose
     ? { x: props.pose.tx, y: props.pose.ty, headingDeg: (props.pose.theta * 180) / Math.PI }
     : props.radarMarker;
 
-  const shape = (r: PlanRect, kind: "room" | "furn", label?: string) => {
+  // part: "all" = mebel z wypełnieniem i podpisem, "outline" = sam kontur (pod mapą cieplną), "label" = sam podpis (nad nią)
+  const shape = (r: PlanRect, kind: "room" | "furn", label?: string, part: "all" | "outline" | "label" = "all") => {
     const id = r.id ?? "";
     return (
       <Group
-        key={id}
-        id={id}
+        key={part === "all" ? id : `${part}:${id}`}
+        id={part === "all" ? id : undefined}
         x={r.x}
         y={r.y}
         rotation={r.rot}
         draggable={!!editable}
         onDragEnd={handleDragEnd(id)}
         onTransformEnd={handleTransformEnd(id, r)}
+        listening={part === "all"}
         onClick={() => editable && onSelect?.(id)}
         onTap={() => editable && onSelect?.(id)}
       >
-        <Rect
-          width={r.w}
-          height={r.h}
-          cornerRadius={px(kind === "room" ? 14 : 10)}
-          fill={selectedId === id ? colors.selFill : kind === "room" ? colors.room : colors.furn}
-          stroke={selectedId === id ? colors.select : kind === "room" ? colors.wall : undefined}
-          strokeWidth={selectedId === id ? px(3) : kind === "room" ? px(3) : 0}
-        />
-        {label && (
+        {part !== "label" && (
+          <Rect
+            width={r.w}
+            height={r.h}
+            cornerRadius={px(kind === "room" ? 14 : 10)}
+            fill={part === "outline" ? undefined : selectedId === id ? colors.selFill : kind === "room" ? colors.room : colors.furn}
+            stroke={selectedId === id ? colors.select : kind === "room" ? colors.wall : part === "outline" ? colors.furnText : undefined}
+            strokeWidth={selectedId === id ? px(3) : kind === "room" ? px(3) : part === "outline" ? px(2) : 0}
+            dash={part === "outline" ? [px(6), px(4)] : undefined}
+            opacity={part === "outline" ? 0.7 : 1}
+          />
+        )}
+        {label && part !== "outline" && (
           <Text
             text={label}
             width={r.w}
@@ -171,7 +190,10 @@ export function PlanCanvas(props: Props) {
             fontSize={px(13)}
             fontStyle="bold"
             fontFamily="Nunito, system-ui, sans-serif"
-            fill={selectedId === id ? colors.selText : colors.furnText}
+            fill={selectedId === id ? colors.selText : part === "label" ? colors.radar : colors.furnText}
+            stroke={part === "label" ? colors.room : undefined}
+            strokeWidth={part === "label" ? px(4) : 0}
+            fillAfterStrokeEnabled
             listening={false}
           />
         )}
@@ -186,20 +208,26 @@ export function PlanCanvas(props: Props) {
           <Layer ref={layerRef}>
             <Group x={ox} y={oy} scaleX={scale} scaleY={scale}>
               {layout.outline.map((r) => shape(r, "room"))}
-              {props.heat?.cells.map((c) => (
-                <Rect
-                  key={`${c.cx}:${c.cy}`}
-                  x={c.cx * props.heat!.cell}
-                  y={c.cy * props.heat!.cell}
-                  width={props.heat!.cell}
-                  height={props.heat!.cell}
-                  fill={c.n / heatMax > 0.66 ? "#dc2626" : c.n / heatMax > 0.33 ? "#fb923c" : "#fde68a"}
-                  cornerRadius={px(3)}
-                  opacity={0.35 + 0.6 * (c.n / heatMax)}
-                  listening={false}
-                />
-              ))}
-              {layout.furniture.map((r) => shape(r, "furn", r.label))}
+              {heatOn && layout.furniture.map((r) => shape(r, "furn", undefined, "outline"))}
+              {props.heat?.cells.map((c) => {
+                const hc = heatColor(c.n);
+                return (
+                  <Rect
+                    key={`${c.cx}:${c.cy}`}
+                    x={c.cx * props.heat!.cell}
+                    y={c.cy * props.heat!.cell}
+                    width={props.heat!.cell}
+                    height={props.heat!.cell}
+                    fill={hc.fill}
+                    cornerRadius={px(3)}
+                    opacity={hc.opacity}
+                    listening={false}
+                  />
+                );
+              })}
+              {heatOn
+                ? layout.furniture.map((r) => shape(r, "furn", r.label, "label"))
+                : layout.furniture.map((r) => shape(r, "furn", r.label))}
               {radar && (
                 <Group x={radar.x} y={radar.y} listening={false}>
                   <Wedge radius={600} angle={120} rotation={radar.headingDeg - 90 - 60} fill={colors.fov} />
